@@ -4,9 +4,12 @@ import {
   budgetProgress,
   expensesByCategory,
   formatMoney,
+  monthlyTrend,
   monthSummary,
   totalsByCurrency,
 } from '../lib/finance';
+import { totalInUAH } from '../lib/rates';
+import { TrendChart } from '../components/TrendChart';
 import type { CurrencyCode } from '../lib/types';
 import { BudgetBar } from './BudgetsPage';
 
@@ -17,6 +20,10 @@ export function OverviewPage({ month }: { month: string }) {
   const byCategory = expensesByCategory(data, month, 'UAH');
   const maxCategory = byCategory[0]?.total ?? 0;
   const budgets = budgetProgress(data, month);
+  const multiCurrency = Object.keys(totals).length > 1;
+  const totalUAH = multiCurrency ? totalInUAH(data.accounts, data.transactions, data.rates) : null;
+  const trend = monthlyTrend(data, month, 6);
+  const hasTrend = trend.some((p) => p.income || p.expense);
 
   return (
     <div className="stack">
@@ -30,6 +37,13 @@ export function OverviewPage({ month }: { month: string }) {
           ))}
           {Object.keys(totals).length === 0 && <p className="muted">Немає рахунків.</p>}
         </div>
+        {multiCurrency && (
+          <p className="muted small">
+            {totalUAH !== null
+              ? `Разом у гривні ≈ ${formatMoney(totalUAH)} (курс НБУ${data.rates?.source === 'manual' ? ', введений вручну' : ''} на ${data.rates?.date})`
+              : 'Курси валют ще не завантажені: перевірте розділ «Дані».'}
+          </p>
+        )}
         <ul className="list compact">
           {data.accounts
             .filter((a) => !a.archived)
@@ -65,6 +79,13 @@ export function OverviewPage({ month }: { month: string }) {
           </div>
         ))}
       </section>
+
+      {hasTrend && (
+        <section className="card">
+          <h2>Динаміка за 6 місяців (UAH)</h2>
+          <TrendChart points={trend} />
+        </section>
+      )}
 
       {byCategory.length > 0 && (
         <section className="card">

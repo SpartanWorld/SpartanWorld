@@ -36,6 +36,8 @@ export interface Transaction {
   /** Дата у форматі YYYY-MM-DD. */
   date: string;
   note?: string;
+  /** Ключ для пропуску дублікатів при повторному імпорті виписки. */
+  importKey?: string;
 }
 
 /** Щомісячний ліміт витрат за категорією. */
@@ -44,10 +46,20 @@ export interface Budget {
   limit: Cents;
 }
 
+/** Курси НБУ: скільки гривень коштує 1 одиниця валюти. */
+export interface ExchangeRates {
+  USD: number;
+  EUR: number;
+  /** Дата курсу YYYY-MM-DD. */
+  date: string;
+  source: 'nbu' | 'manual';
+}
+
 export interface FinanceData {
   version: 1;
   accounts: Account[];
   categories: Category[];
   transactions: Transaction[];
   budgets: Budget[];
+  rates?: ExchangeRates;
 }

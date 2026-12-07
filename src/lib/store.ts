@@ -1,4 +1,4 @@
-import type { Account, Budget, Category, FinanceData, Transaction } from './types';
+import type { Account, Budget, Category, ExchangeRates, FinanceData, Transaction } from './types';
 
 export const STORAGE_KEY = 'finance-app:v1';
 
@@ -68,7 +68,9 @@ export type Action =
   | { type: 'transaction/upsert'; transaction: Transaction }
   | { type: 'transaction/delete'; id: string }
   | { type: 'budget/set'; budget: Budget }
-  | { type: 'budget/delete'; categoryId: string };
+  | { type: 'budget/delete'; categoryId: string }
+  | { type: 'transactions/import'; transactions: Transaction[] }
+  | { type: 'rates/set'; rates: ExchangeRates };
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] {
   const i = items.findIndex((x) => x.id === item.id);
@@ -111,5 +113,9 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
     }
     case 'budget/delete':
       return { ...state, budgets: state.budgets.filter((b) => b.categoryId !== action.categoryId) };
+    case 'transactions/import':
+      return { ...state, transactions: [...state.transactions, ...action.transactions] };
+    case 'rates/set':
+      return { ...state, rates: action.rates };
   }
 }

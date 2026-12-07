@@ -112,3 +112,13 @@ input[type='color'] { padding: 2px; height: 40px; }
   .list li { flex-wrap: wrap; }
   .row-actions { width: 100%; justify-content: flex-end; }
 }
+
+.chart svg { width: 100%; height: auto; display: block; }
+.chart .axis { stroke: var(--border); }
+.chart .tick { fill: var(--muted); font-size: 12px; }
+.bar-income { fill: var(--positive); background: var(--positive); }
+.bar-expense { fill: var(--negative); background: var(--negative); }
+.legend { display: flex; gap: 16px; color: var(--muted); margin-top: 6px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.rates { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.rates label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--muted); }

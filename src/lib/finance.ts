@@ -182,3 +182,30 @@ export function newId(): string {
   // Префікс з часом робить сортування за id стабільним у межах дня.
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 }
+
+export interface TrendPoint {
+  month: string;
+  income: Cents;
+  expense: Cents;
+}
+
+/** Доходи та витрати за останні `count` місяців до `endMonth` включно (в одній валюті). */
+export function monthlyTrend(
+  data: Pick<FinanceData, 'accounts' | 'transactions'>,
+  endMonth: string,
+  count: number,
+  currency: CurrencyCode = 'UAH',
+): TrendPoint[] {
+  const months = Array.from({ length: count }, (_, i) => shiftMonth(endMonth, i - count + 1));
+  const points = new Map(months.map((m) => [m, { month: m, income: 0, expense: 0 }]));
+  const currencyOf = new Map(data.accounts.map((a) => [a.id, a.currency]));
+  for (const t of data.transactions) {
+    if (t.type === 'transfer') continue;
+    if ((currencyOf.get(t.accountId) ?? 'UAH') !== currency) continue;
+    const p = points.get(monthOf(t.date));
+    if (!p) continue;
+    if (t.type === 'income') p.income += t.amount;
+    else p.expense += t.amount;
+  }
+  return months.map((m) => points.get(m)!);
+}
