@@ -1,0 +1,53 @@
+/** Суми зберігаються в копійках (цілі числа), щоб уникнути похибок з плаваючою комою. */
+export type Cents = number;
+
+export type CurrencyCode = 'UAH' | 'USD' | 'EUR';
+
+export interface Account {
+  id: string;
+  name: string;
+  currency: CurrencyCode;
+  initialBalance: Cents;
+  archived?: boolean;
+}
+
+export type CategoryKind = 'income' | 'expense';
+
+export interface Category {
+  id: string;
+  name: string;
+  kind: CategoryKind;
+  color: string;
+}
+
+export type TransactionType = 'income' | 'expense' | 'transfer';
+
+export interface Transaction {
+  id: string;
+  type: TransactionType;
+  accountId: string;
+  /** Лише для переказів: рахунок-отримувач. */
+  toAccountId?: string;
+  /** Лише для переказів між рахунками з різною валютою: сума зарахування. */
+  toAmount?: Cents;
+  amount: Cents;
+  /** Для доходів/витрат. */
+  categoryId?: string;
+  /** Дата у форматі YYYY-MM-DD. */
+  date: string;
+  note?: string;
+}
+
+/** Щомісячний ліміт витрат за категорією. */
+export interface Budget {
+  categoryId: string;
+  limit: Cents;
+}
+
+export interface FinanceData {
+  version: 1;
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  budgets: Budget[];
+}

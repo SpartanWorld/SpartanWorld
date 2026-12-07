@@ -1,0 +1,115 @@
+import type { Account, Budget, Category, FinanceData, Transaction } from './types';
+
+export const STORAGE_KEY = 'finance-app:v1';
+
+const DEFAULT_CATEGORIES: Array<Omit<Category, 'id'>> = [
+  { name: 'Продукти', kind: 'expense', color: '#e07a5f' },
+  { name: 'Кафе та ресторани', kind: 'expense', color: '#f2a65a' },
+  { name: 'Транспорт', kind: 'expense', color: '#3d85c6' },
+  { name: 'Житло та комуналка', kind: 'expense', color: '#6a4c93' },
+  { name: "Здоров'я", kind: 'expense', color: '#2a9d8f' },
+  { name: 'Розваги', kind: 'expense', color: '#e76f51' },
+  { name: 'Одяг', kind: 'expense', color: '#8d99ae' },
+  { name: "Зв'язок та підписки", kind: 'expense', color: '#457b9d' },
+  { name: 'Інше', kind: 'expense', color: '#999999' },
+  { name: 'Зарплата', kind: 'income', color: '#2b9348' },
+  { name: 'Підробіток', kind: 'income', color: '#55a630' },
+  { name: 'Інші доходи', kind: 'income', color: '#80b918' },
+];
+
+export function createInitialData(): FinanceData {
+  return {
+    version: 1,
+    accounts: [
+      { id: 'cash', name: 'Готівка', currency: 'UAH', initialBalance: 0 },
+      { id: 'card', name: 'Картка', currency: 'UAH', initialBalance: 0 },
+    ],
+    categories: DEFAULT_CATEGORIES.map((c, i) => ({ ...c, id: `cat-${i + 1}` })),
+    transactions: [],
+    budgets: [],
+  };
+}
+
+export function isFinanceData(value: unknown): value is FinanceData {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    v.version === 1 &&
+    Array.isArray(v.accounts) &&
+    Array.isArray(v.categories) &&
+    Array.isArray(v.transactions) &&
+    Array.isArray(v.budgets)
+  );
+}
+
+export function loadData(storage: Storage = localStorage): FinanceData {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isFinanceData(parsed)) return parsed;
+    }
+  } catch {
+    // Пошкоджені дані: починаємо з чистого аркуша, але не перезаписуємо їх, доки користувач щось не змінить.
+  }
+  return createInitialData();
+}
+
+export function saveData(data: FinanceData, storage: Storage = localStorage): void {
+  storage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+export type Action =
+  | { type: 'replace'; data: FinanceData }
+  | { type: 'account/upsert'; account: Account }
+  | { type: 'account/delete'; id: string }
+  | { type: 'category/upsert'; category: Category }
+  | { type: 'category/delete'; id: string }
+  | { type: 'transaction/upsert'; transaction: Transaction }
+  | { type: 'transaction/delete'; id: string }
+  | { type: 'budget/set'; budget: Budget }
+  | { type: 'budget/delete'; categoryId: string };
+
+function upsert<T extends { id: string }>(items: T[], item: T): T[] {
+  const i = items.findIndex((x) => x.id === item.id);
+  if (i === -1) return [...items, item];
+  const copy = items.slice();
+  copy[i] = item;
+  return copy;
+}
+
+export function reducer(state: FinanceData, action: Action): FinanceData {
+  switch (action.type) {
+    case 'replace':
+      return action.data;
+    case 'account/upsert':
+      return { ...state, accounts: upsert(state.accounts, action.account) };
+    case 'account/delete':
+      // Рахунок з транзакціями не видаляємо (UI пропонує архівувати).
+      if (state.transactions.some((t) => t.accountId === action.id || t.toAccountId === action.id))
+        return state;
+      return { ...state, accounts: state.accounts.filter((a) => a.id !== action.id) };
+    case 'category/upsert':
+      return { ...state, categories: upsert(state.categories, action.category) };
+    case 'category/delete':
+      return {
+        ...state,
+        categories: state.categories.filter((c) => c.id !== action.id),
+        // Транзакції лишаються, але стають "без категорії".
+        transactions: state.transactions.map((t) =>
+          t.categoryId === action.id ? { ...t, categoryId: undefined } : t,
+        ),
+        budgets: state.budgets.filter((b) => b.categoryId !== action.id),
+      };
+    case 'transaction/upsert':
+      return { ...state, transactions: upsert(state.transactions, action.transaction) };
+    case 'transaction/delete':
+      return { ...state, transactions: state.transactions.filter((t) => t.id !== action.id) };
+    case 'budget/set': {
+      const others = state.budgets.filter((b) => b.categoryId !== action.budget.categoryId);
+      return { ...state, budgets: [...others, action.budget] };
+    }
+    case 'budget/delete':
+      return { ...state, budgets: state.budgets.filter((b) => b.categoryId !== action.categoryId) };
+  }
+}
