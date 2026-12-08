@@ -1,4 +1,7 @@
-import type { Account, Budget, Category, ExchangeRates, FinanceData, Transaction } from './types';
+import type { Account, Budget, Category, ExchangeRates, FinanceData, Goal, Recurring, Transaction } from './types';
+
+import { newId } from './finance';
+import { applyRecurring } from './recurring';
 
 export const STORAGE_KEY = 'finance-app:v1';
 
@@ -70,7 +73,13 @@ export type Action =
   | { type: 'budget/set'; budget: Budget }
   | { type: 'budget/delete'; categoryId: string }
   | { type: 'transactions/import'; transactions: Transaction[] }
-  | { type: 'rates/set'; rates: ExchangeRates };
+  | { type: 'rates/set'; rates: ExchangeRates }
+  | { type: 'recurring/upsert'; recurring: Recurring }
+  | { type: 'recurring/delete'; id: string }
+  | { type: 'recurring/apply'; today: string }
+  | { type: 'goal/upsert'; goal: Goal }
+  | { type: 'goal/delete'; id: string }
+  | { type: 'goal/contribute'; id: string; amount: number };
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] {
   const i = items.findIndex((x) => x.id === item.id);
@@ -117,5 +126,25 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       return { ...state, transactions: [...state.transactions, ...action.transactions] };
     case 'rates/set':
       return { ...state, rates: action.rates };
+    case 'recurring/upsert':
+      return { ...state, recurring: upsert(state.recurring ?? [], action.recurring) };
+    case 'recurring/delete':
+      return { ...state, recurring: (state.recurring ?? []).filter((r) => r.id !== action.id) };
+    case 'recurring/apply': {
+      const { transactions, recurring } = applyRecurring(state.recurring ?? [], action.today, newId);
+      if (transactions.length === 0) return state;
+      return { ...state, recurring, transactions: [...state.transactions, ...transactions] };
+    }
+    case 'goal/upsert':
+      return { ...state, goals: upsert(state.goals ?? [], action.goal) };
+    case 'goal/delete':
+      return { ...state, goals: (state.goals ?? []).filter((g) => g.id !== action.id) };
+    case 'goal/contribute':
+      return {
+        ...state,
+        goals: (state.goals ?? []).map((g) =>
+          g.id === action.id ? { ...g, saved: Math.max(0, g.saved + action.amount) } : g,
+        ),
+      };
   }
 }

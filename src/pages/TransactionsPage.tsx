@@ -1,9 +1,10 @@
-import { ArrowLeftRight, Pencil, Search, Trash2 } from 'lucide-react';
+import { ArrowLeftRight, Pencil, Repeat, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { PageProps } from '../App';
 import { MonthPicker } from '../components/MonthPicker';
 import { TransactionForm } from '../components/TransactionForm';
-import { Empty, PageHeader, PrimaryAction } from '../components/ui';
+import { RecurringView } from '../components/RecurringView';
+import { Empty, PageHeader, PrimaryAction, Tabs } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { formatMoney, monthOf, sortTransactions } from '../lib/finance';
 import { CategoryIcon } from '../lib/icons';
@@ -41,7 +42,10 @@ export function TransactionRow({
       )}
       <div className="grow min0">
         <div className="tx-title">{title}</div>
-        <div className="muted small ellipsis">{sub}</div>
+        <div className="muted small ellipsis">
+          {t.recurringId && <Repeat aria-hidden size={12} className="inline-icon" />}
+          {sub}
+        </div>
       </div>
       <strong className={`amount ${t.type}`}>
         {t.type === 'income' ? '+' : ''}
@@ -72,7 +76,27 @@ function dayLabel(date: string) {
   );
 }
 
-export function TransactionsPage({ month, onMonthChange }: PageProps) {
+export function TransactionsPage(props: PageProps) {
+  const [view, setView] = useState<'history' | 'recurring'>('history');
+  return (
+    <div className="stack">
+      <PageHeader title={view === 'history' ? 'Транзакції' : 'Регулярні платежі'}>
+        {view === 'history' && <MonthPicker month={props.month} onChange={props.onMonthChange} />}
+      </PageHeader>
+      <Tabs
+        value={view}
+        onChange={setView}
+        options={[
+          ['history', 'Історія'],
+          ['recurring', 'Регулярні'],
+        ]}
+      />
+      {view === 'history' ? <HistoryView month={props.month} /> : <RecurringView />}
+    </div>
+  );
+}
+
+function HistoryView({ month }: { month: string }) {
   const { data, dispatch } = useFinance();
   const [editing, setEditing] = useState<Transaction | 'new' | null>(null);
   const [query, setQuery] = useState('');
@@ -99,11 +123,7 @@ export function TransactionsPage({ month, onMonthChange }: PageProps) {
   }
 
   return (
-    <div className="stack">
-      <PageHeader title="Транзакції">
-        <MonthPicker month={month} onChange={onMonthChange} />
-      </PageHeader>
-
+    <>
       {editing ? (
         <TransactionForm
           key={editing === 'new' ? 'new' : editing.id}
@@ -135,6 +155,6 @@ export function TransactionsPage({ month, onMonthChange }: PageProps) {
           </ul>
         </section>
       ))}
-    </div>
+    </>
   );
 }

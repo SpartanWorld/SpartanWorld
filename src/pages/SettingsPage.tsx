@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, CircleCheck, Download, FileText, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { InstallCard } from '../components/InstallCard';
 import { PageHeader } from '../components/ui';
 import { buildImport, parseCsv } from '../lib/csvImport';
 import { useFinance } from '../lib/context';
@@ -281,6 +282,7 @@ export function SettingsPage() {
       <ImportSection />
       <RatesSection />
       <BackupSection />
+      <InstallCard />
     </div>
   );
 }

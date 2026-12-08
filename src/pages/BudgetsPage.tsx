@@ -2,7 +2,8 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PageProps } from '../App';
 import { MonthPicker } from '../components/MonthPicker';
-import { Empty, PageHeader, PrimaryAction, ProgressBar } from '../components/ui';
+import { GoalsView } from '../components/GoalsView';
+import { Empty, PageHeader, PrimaryAction, ProgressBar, Tabs } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { budgetProgress, centsToInput, formatMoney, parseAmount, type BudgetProgress } from '../lib/finance';
 import { CategoryIcon } from '../lib/icons';
@@ -60,7 +61,27 @@ export function BudgetCard({
   );
 }
 
-export function BudgetsPage({ month, onMonthChange }: PageProps) {
+export function BudgetsPage(props: PageProps) {
+  const [view, setView] = useState<'budgets' | 'goals'>('budgets');
+  return (
+    <div className="stack">
+      <PageHeader title={view === 'budgets' ? 'Бюджети' : 'Цілі'}>
+        {view === 'budgets' && <MonthPicker month={props.month} onChange={props.onMonthChange} />}
+      </PageHeader>
+      <Tabs
+        value={view}
+        onChange={setView}
+        options={[
+          ['budgets', 'Бюджети'],
+          ['goals', 'Цілі заощаджень'],
+        ]}
+      />
+      {view === 'budgets' ? <BudgetsView month={props.month} /> : <GoalsView />}
+    </div>
+  );
+}
+
+function BudgetsView({ month }: { month: string }) {
   const { data, dispatch } = useFinance();
   const progress = budgetProgress(data, month).sort((a, b) => b.ratio - a.ratio);
   const [form, setForm] = useState<{ categoryId: string; limit: string; editing: boolean } | null>(null);
@@ -87,11 +108,7 @@ export function BudgetsPage({ month, onMonthChange }: PageProps) {
   }
 
   return (
-    <div className="stack">
-      <PageHeader title="Бюджети">
-        <MonthPicker month={month} onChange={onMonthChange} />
-      </PageHeader>
-
+    <>
       {form ? (
         <form className="card form" onSubmit={submit}>
           <h2>{form.editing ? 'Змінити ліміт' : 'Новий бюджет'}</h2>
@@ -157,6 +174,6 @@ export function BudgetsPage({ month, onMonthChange }: PageProps) {
       {progress.length > 0 && (
         <p className="muted small center">Ліміт діє щомісяця. Враховуються витрати з гривневих рахунків.</p>
       )}
-    </div>
+    </>
   );
 }

@@ -324,4 +324,20 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
   .logo { width: 46px; height: 46px; font-size: 20px; }
   .page-head h1 { font-size: 1.8rem; }
   .month-btn { padding: 9px 12px; }
+  .account-card { flex-wrap: wrap; row-gap: 4px; }
+  .account-card .grow { flex: 1 1 calc(100% - 64px); }
+  .account-card .amount { margin-left: 60px; flex: 1; }
 }
+
+.tiles.two { grid-template-columns: repeat(2, 1fr); }
+.tiles.two .tile strong { font-size: clamp(1.05rem, 3.6vw, 1.6rem); }
+.inline-icon { vertical-align: -1px; margin-right: 4px; }
+.goal-summary { display: flex; align-items: center; gap: 14px; }
+.goal-summary strong { font-size: 1.25rem; }
+.goal-summary strong .muted { font-size: 0.95rem; font-weight: 600; }
+.contribute { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.contribute input { flex: 1; min-width: 120px; }
+.budget-card.goal.done { border-color: var(--green-bar); }
+.install { display: flex; gap: 14px; align-items: flex-start; }
+.install h2 { margin: 2px 0 4px; }
+.install p { margin: 0; }

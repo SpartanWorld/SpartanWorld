@@ -40,6 +40,8 @@ export interface Transaction {
   note?: string;
   /** Ключ для пропуску дублікатів при повторному імпорті виписки. */
   importKey?: string;
+  /** Якщо створено з регулярного платежу. */
+  recurringId?: string;
 }
 
 /** Щомісячний ліміт витрат за категорією. */
@@ -57,6 +59,35 @@ export interface ExchangeRates {
   source: 'nbu' | 'manual';
 }
 
+/** Щомісячний регулярний платіж або дохід (підписка, оренда, зарплата). */
+export interface Recurring {
+  id: string;
+  type: 'income' | 'expense';
+  accountId: string;
+  categoryId?: string;
+  amount: Cents;
+  note: string;
+  /** День місяця 1..31; якщо в місяці менше днів — останній день. */
+  day: number;
+  /** Перший місяць дії, YYYY-MM. */
+  startMonth: string;
+  /** Останній місяць, за який операцію вже створено, YYYY-MM. */
+  lastApplied?: string;
+  paused?: boolean;
+}
+
+/** Ціль заощаджень. */
+export interface Goal {
+  id: string;
+  name: string;
+  target: Cents;
+  saved: Cents;
+  /** Бажана дата досягнення, YYYY-MM (необовʼязково). */
+  deadline?: string;
+  icon?: string;
+  color: string;
+}
+
 export interface FinanceData {
   version: 1;
   accounts: Account[];
@@ -64,4 +95,6 @@ export interface FinanceData {
   transactions: Transaction[];
   budgets: Budget[];
   rates?: ExchangeRates;
+  recurring?: Recurring[];
+  goals?: Goal[];
 }

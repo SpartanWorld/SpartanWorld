@@ -5,6 +5,9 @@ import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { accountBalance, budgetProgress, formatMoney, monthSummary, sortTransactions, totalsByCurrency } from '../lib/finance';
 import { totalInUAH } from '../lib/rates';
+import { upcoming } from '../lib/recurring';
+import { formatDay } from '../components/RecurringView';
+import { CategoryIcon } from '../lib/icons';
 import type { CurrencyCode } from '../lib/types';
 import { BudgetCard } from './BudgetsPage';
 import { TransactionRow } from './TransactionsPage';
@@ -23,6 +26,7 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
   const budgets = budgetProgress(data, month)
     .sort((a, b) => b.ratio - a.ratio)
     .slice(0, 3);
+  const next = upcoming(data, 3);
   const recent = sortTransactions(data.transactions)
     .filter((t) => t.date.startsWith(month))
     .slice(0, 5);
@@ -75,6 +79,33 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
           <Empty>Бюджетів ще немає.</Empty>
         )}
       </section>
+
+      {next.length > 0 && (
+        <section className="card">
+          <button className="card-link" onClick={() => onNavigate('transactions')}>
+            <h2>Найближчі платежі</h2>
+            <ChevronRight aria-hidden />
+          </button>
+          <ul className="rows">
+            {next.map(({ r, date }) => {
+              const account = data.accounts.find((a) => a.id === r.accountId);
+              return (
+                <li key={r.id}>
+                  <CategoryIcon category={data.categories.find((c) => c.id === r.categoryId)} />
+                  <div className="grow min0">
+                    <div className="tx-title ellipsis">{r.note}</div>
+                    <div className="muted small">{formatDay(date)}</div>
+                  </div>
+                  <strong className={`amount ${r.type}`}>
+                    {r.type === 'income' ? '+' : ''}
+                    {formatMoney(r.type === 'expense' ? -r.amount : r.amount, account?.currency)}
+                  </strong>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       <section className="card">
         <button className="card-link" onClick={() => onNavigate('transactions')}>

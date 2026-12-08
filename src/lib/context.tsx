@@ -14,6 +14,8 @@ const FinanceContext = createContext<FinanceContextValue | null>(null);
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [data, dispatch] = useReducer(reducer, undefined, () => loadData());
   useEffect(() => saveData(data), [data]);
+  // Створюємо операції для регулярних платежів, дата яких настала.
+  useEffect(() => dispatch({ type: 'recurring/apply', today: todayISO() }), [data.recurring]);
   // Тихо оновлюємо курси НБУ раз на день, якщо є валютні рахунки і курс не введено вручну.
   const needsRates =
     data.accounts.some((a) => a.currency !== 'UAH') && ratesAreStale(data.rates, todayISO());

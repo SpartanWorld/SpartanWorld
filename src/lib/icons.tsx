@@ -15,6 +15,7 @@ import {
   House,
   Landmark,
   PawPrint,
+  PiggyBank,
   Plane,
   Shirt,
   ShoppingCart,
@@ -49,6 +50,7 @@ export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   cash: Banknote,
   invest: TrendingUp,
   bank: Landmark,
+  piggy: PiggyBank,
   other: Ellipsis,
 };
 
