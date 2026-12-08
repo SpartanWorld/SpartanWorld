@@ -341,3 +341,12 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
 .install { display: flex; gap: 14px; align-items: flex-start; }
 .install h2 { margin: 2px 0 4px; }
 .install p { margin: 0; }
+.search-row { display: flex; gap: 8px; }
+.search-row .search { flex: 1; }
+.square-btn { position: relative; width: 48px; flex-shrink: 0; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); display: grid; place-items: center; color: var(--text); }
+.square-btn:hover { background: var(--surface-2); }
+.square-btn.active { border-color: var(--primary); background: var(--green-soft); }
+.square-btn:disabled { opacity: 0.4; cursor: default; }
+.square-btn svg { width: 20px; height: 20px; }
+.filters .btn.text { margin-top: 8px; }
+.filter-total { margin: -4px 4px 0; }

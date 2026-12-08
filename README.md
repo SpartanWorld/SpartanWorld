@@ -30,6 +30,12 @@ npm test         # тести бізнес-логіки
 npm run build    # продакшн-збірка в dist/
 ```
 
+## Публікація
+
+Після злиття в `main` GitHub Actions збирає застосунок і публікує його на GitHub Pages (`.github/workflows/deploy.yml`).
+Одноразово потрібно ввімкнути: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+Адреса буде `https://spartanworld.github.io/SpartanWorld/`.
+
 ## Технічні рішення (MVP)
 
 - React + TypeScript + Vite, без бекенду. Іконки: lucide-react. Світла й темна тема (за налаштуванням системи), нижнє меню на телефоні.
