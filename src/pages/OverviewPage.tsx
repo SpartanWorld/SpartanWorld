@@ -1,129 +1,96 @@
+import { ChevronRight, Wallet } from 'lucide-react';
+import type { PageProps } from '../App';
+import { MonthPicker } from '../components/MonthPicker';
+import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
-import {
-  accountBalance,
-  budgetProgress,
-  expensesByCategory,
-  formatMoney,
-  monthlyTrend,
-  monthSummary,
-  totalsByCurrency,
-} from '../lib/finance';
+import { accountBalance, budgetProgress, formatMoney, monthSummary, sortTransactions, totalsByCurrency } from '../lib/finance';
 import { totalInUAH } from '../lib/rates';
-import { TrendChart } from '../components/TrendChart';
 import type { CurrencyCode } from '../lib/types';
-import { BudgetBar } from './BudgetsPage';
+import { BudgetCard } from './BudgetsPage';
+import { TransactionRow } from './TransactionsPage';
 
-export function OverviewPage({ month }: { month: string }) {
+export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
   const { data } = useFinance();
   const totals = totalsByCurrency(data.accounts, data.transactions);
-  const summaries = monthSummary(data, month);
-  const byCategory = expensesByCategory(data, month, 'UAH');
-  const maxCategory = byCategory[0]?.total ?? 0;
-  const budgets = budgetProgress(data, month);
   const multiCurrency = Object.keys(totals).length > 1;
-  const totalUAH = multiCurrency ? totalInUAH(data.accounts, data.transactions, data.rates) : null;
-  const trend = monthlyTrend(data, month, 6);
-  const hasTrend = trend.some((p) => p.income || p.expense);
+  const totalUAH = totalInUAH(data.accounts, data.transactions, data.rates);
+  const uah = monthSummary(data, month).find((s) => s.currency === 'UAH') ?? {
+    currency: 'UAH' as const,
+    income: 0,
+    expense: 0,
+    net: 0,
+  };
+  const budgets = budgetProgress(data, month)
+    .sort((a, b) => b.ratio - a.ratio)
+    .slice(0, 3);
+  const recent = sortTransactions(data.transactions)
+    .filter((t) => t.date.startsWith(month))
+    .slice(0, 5);
 
   return (
     <div className="stack">
-      <section className="card">
-        <h2>Баланс</h2>
-        <div className="totals">
-          {(Object.entries(totals) as [CurrencyCode, number][]).map(([cur, value]) => (
-            <div key={cur} className={value < 0 ? 'big negative' : 'big'}>
-              {formatMoney(value, cur)}
-            </div>
-          ))}
-          {Object.keys(totals).length === 0 && <p className="muted">Немає рахунків.</p>}
+      <PageHeader title="Огляд">
+        <MonthPicker month={month} onChange={onMonthChange} />
+      </PageHeader>
+
+      <section className="card hero">
+        <span className="hero-label">Загальний баланс</span>
+        <div className="hero-value">
+          {totalUAH !== null ? formatMoney(totalUAH) : formatMoney(totals.UAH ?? 0)}
         </div>
         {multiCurrency && (
-          <p className="muted small">
+          <p className="hero-note">
             {totalUAH !== null
-              ? `Разом у гривні ≈ ${formatMoney(totalUAH)} (курс НБУ${data.rates?.source === 'manual' ? ', введений вручну' : ''} на ${data.rates?.date})`
-              : 'Курси валют ще не завантажені: перевірте розділ «Дані».'}
+              ? `${(Object.entries(totals) as [CurrencyCode, number][]).map(([c, v]) => formatMoney(v, c)).join(' + ')} за курсом ${data.rates?.source === 'manual' ? 'введеним вручну' : 'НБУ'}`
+              : 'Лише гривневі рахунки: курси валют ще не завантажені.'}
           </p>
         )}
-        <ul className="list compact">
+        <ul className="hero-accounts">
           {data.accounts
             .filter((a) => !a.archived)
-            .map((a) => {
-              const b = accountBalance(a, data.transactions);
-              return (
-                <li key={a.id}>
-                  <span>{a.name}</span>
-                  <span className={b < 0 ? 'negative' : ''}>{formatMoney(b, a.currency)}</span>
-                </li>
-              );
-            })}
+            .map((a) => (
+              <li key={a.id}>
+                <Wallet aria-hidden size={18} />
+                <span className="grow">{a.name}</span>
+                <strong>{formatMoney(accountBalance(a, data.transactions), a.currency)}</strong>
+              </li>
+            ))}
         </ul>
       </section>
 
+      <SummaryTiles summary={uah} />
+
       <section className="card">
-        <h2>За місяць</h2>
-        {summaries.length === 0 && <p className="muted">Ще немає операцій за цей місяць.</p>}
-        {summaries.map((s) => (
-          <div key={s.currency} className="summary">
-            <div>
-              <div className="muted">Доходи</div>
-              <div className="positive">{formatMoney(s.income, s.currency)}</div>
-            </div>
-            <div>
-              <div className="muted">Витрати</div>
-              <div className="negative">{formatMoney(s.expense, s.currency)}</div>
-            </div>
-            <div>
-              <div className="muted">Різниця</div>
-              <div className={s.net < 0 ? 'negative' : 'positive'}>{formatMoney(s.net, s.currency)}</div>
-            </div>
+        <button className="card-link" onClick={() => onNavigate('budgets')}>
+          <h2>Бюджети</h2>
+          <ChevronRight aria-hidden />
+        </button>
+        {budgets.length ? (
+          <div className="budget-list compact">
+            {budgets.map((b) => (
+              <BudgetCard key={b.budget.categoryId} progress={b} />
+            ))}
           </div>
-        ))}
+        ) : (
+          <Empty>Бюджетів ще немає.</Empty>
+        )}
       </section>
 
-      {hasTrend && (
-        <section className="card">
-          <h2>Динаміка за 6 місяців (UAH)</h2>
-          <TrendChart points={trend} />
-        </section>
-      )}
-
-      {byCategory.length > 0 && (
-        <section className="card">
-          <h2>Витрати за категоріями (UAH)</h2>
-          <ul className="bars">
-            {byCategory.map((c) => (
-              <li key={c.categoryId ?? 'none'}>
-                <div className="bar-label">
-                  <span>{c.category?.name ?? 'Без категорії'}</span>
-                  <span>{formatMoney(c.total)}</span>
-                </div>
-                <div className="bar-track">
-                  <div
-                    className="bar-fill"
-                    style={{
-                      width: `${(c.total / maxCategory) * 100}%`,
-                      background: c.category?.color ?? '#999',
-                    }}
-                  />
-                </div>
-              </li>
+      <section className="card">
+        <button className="card-link" onClick={() => onNavigate('transactions')}>
+          <h2>Останні транзакції</h2>
+          <ChevronRight aria-hidden />
+        </button>
+        {recent.length ? (
+          <ul className="rows">
+            {recent.map((t) => (
+              <TransactionRow key={t.id} t={t} />
             ))}
           </ul>
-        </section>
-      )}
-
-      {budgets.length > 0 && (
-        <section className="card">
-          <h2>Бюджети</h2>
-          <ul className="bars">
-            {budgets.map((b) => (
-              <li key={b.budget.categoryId}>
-                <BudgetBar progress={b} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        ) : (
+          <Empty>За цей місяць транзакцій немає.</Empty>
+        )}
+      </section>
     </div>
   );
 }

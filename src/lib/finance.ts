@@ -26,12 +26,23 @@ export function centsToInput(cents: Cents): string {
   return `${sign}${Math.floor(abs / 100)}${frac ? '.' + String(frac).padStart(2, '0') : ''}`;
 }
 
+/** "8 400 ₴", "1 234,50 ₴", "500 $". Копійки показуються лише якщо вони є. */
 export function formatMoney(cents: Cents, currency: CurrencyCode = 'UAH'): string {
+  const digits = cents % 100 === 0 ? 0 : 2;
   return new Intl.NumberFormat('uk-UA', {
     style: 'currency',
     currency,
-    minimumFractionDigits: 2,
-  }).format(cents / 100);
+    currencyDisplay: 'narrowSymbol',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+    .format(Math.abs(cents) / 100)
+    .replace(/^/, cents < 0 ? '−' : '');
+}
+
+/** Зі знаком: "+48 000 ₴" / "−26 400 ₴". */
+export function formatSigned(cents: Cents, currency: CurrencyCode = 'UAH'): string {
+  return (cents > 0 ? '+' : '') + formatMoney(cents, currency);
 }
 
 /** "2026-12-07" -> "2026-12" */
@@ -208,4 +219,38 @@ export function monthlyTrend(
     else p.expense += t.amount;
   }
   return months.map((m) => points.get(m)!);
+}
+
+export interface StructureSlice {
+  key: string;
+  name: string;
+  color: string;
+  total: Cents;
+  share: number;
+}
+
+/** Структура витрат: `top` найбільших категорій, решта об'єднується в «Інше». */
+export function expenseStructure(
+  data: Pick<FinanceData, 'accounts' | 'transactions' | 'categories'>,
+  month: string,
+  top = 3,
+  currency: CurrencyCode = 'UAH',
+): StructureSlice[] {
+  const rows = expensesByCategory(data, month, currency);
+  const sum = rows.reduce((s, r) => s + r.total, 0);
+  if (sum === 0) return [];
+  const head = rows.length > top + 1 ? rows.slice(0, top) : rows;
+  const tail = rows.length > top + 1 ? rows.slice(top) : [];
+  const slices: StructureSlice[] = head.map((r) => ({
+    key: r.categoryId ?? 'none',
+    name: r.category?.name ?? 'Без категорії',
+    color: r.category?.color ?? '#a9b8a0',
+    total: r.total,
+    share: r.total / sum,
+  }));
+  if (tail.length) {
+    const total = tail.reduce((s, r) => s + r.total, 0);
+    slices.push({ key: 'rest', name: 'Інше', color: '#cfdcc4', total, share: total / sum });
+  }
+  return slices;
 }

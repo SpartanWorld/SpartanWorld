@@ -1,10 +1,78 @@
+import { ArrowLeftRight, Pencil, Search, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import type { PageProps } from '../App';
+import { MonthPicker } from '../components/MonthPicker';
 import { TransactionForm } from '../components/TransactionForm';
+import { Empty, PageHeader, PrimaryAction } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { formatMoney, monthOf, sortTransactions } from '../lib/finance';
+import { CategoryIcon } from '../lib/icons';
 import type { Transaction } from '../lib/types';
 
-export function TransactionsPage({ month }: { month: string }) {
+export function TransactionRow({
+  t,
+  onEdit,
+  onDelete,
+}: {
+  t: Transaction;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  const { data } = useFinance();
+  const account = data.accounts.find((a) => a.id === t.accountId);
+  const currency = account?.currency ?? 'UAH';
+  const category = t.categoryId ? data.categories.find((c) => c.id === t.categoryId) : undefined;
+  const to = t.type === 'transfer' ? data.accounts.find((a) => a.id === t.toAccountId) : undefined;
+  const title = t.type === 'transfer' ? 'Переказ' : (category?.name ?? 'Без категорії');
+  const sub =
+    t.type === 'transfer'
+      ? `${account?.name ?? '?'} → ${to?.name ?? '?'}`
+      : [t.note, account?.name].filter(Boolean).join(' · ');
+  const amount = t.type === 'expense' ? -t.amount : t.amount;
+
+  return (
+    <li className="tx-row">
+      {t.type === 'transfer' ? (
+        <span className="cat-icon md neutral">
+          <ArrowLeftRight aria-hidden />
+        </span>
+      ) : (
+        <CategoryIcon category={category} />
+      )}
+      <div className="grow min0">
+        <div className="tx-title">{title}</div>
+        <div className="muted small ellipsis">{sub}</div>
+      </div>
+      <strong className={`amount ${t.type}`}>
+        {t.type === 'income' ? '+' : ''}
+        {formatMoney(amount, currency)}
+      </strong>
+      {(onEdit || onDelete) && (
+        <span className="row-actions">
+          {onEdit && (
+            <button className="icon-btn sm" aria-label="Змінити" onClick={onEdit}>
+              <Pencil />
+            </button>
+          )}
+          {onDelete && (
+            <button className="icon-btn sm danger" aria-label="Видалити" onClick={onDelete}>
+              <Trash2 />
+            </button>
+          )}
+        </span>
+      )}
+    </li>
+  );
+}
+
+function dayLabel(date: string) {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat('uk-UA', { day: 'numeric', month: 'long', weekday: 'short' }).format(
+    new Date(y, m - 1, d),
+  );
+}
+
+export function TransactionsPage({ month, onMonthChange }: PageProps) {
   const { data, dispatch } = useFinance();
   const [editing, setEditing] = useState<Transaction | 'new' | null>(null);
   const [query, setQuery] = useState('');
@@ -16,23 +84,26 @@ export function TransactionsPage({ month }: { month: string }) {
   const items = sortTransactions(data.transactions).filter((t) => {
     if (monthOf(t.date) !== month) return false;
     if (!q) return true;
-    const haystack = [
-      t.note,
-      t.categoryId && categoryById.get(t.categoryId)?.name,
-      accountById.get(t.accountId)?.name,
-    ]
+    return [t.note, t.categoryId && categoryById.get(t.categoryId)?.name, accountById.get(t.accountId)?.name]
       .filter(Boolean)
       .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
+      .toLowerCase()
+      .includes(q);
   });
 
-  function remove(t: Transaction) {
-    if (confirm('Видалити операцію?')) dispatch({ type: 'transaction/delete', id: t.id });
+  const groups: Array<[string, Transaction[]]> = [];
+  for (const t of items) {
+    const last = groups[groups.length - 1];
+    if (last && last[0] === t.date) last[1].push(t);
+    else groups.push([t.date, [t]]);
   }
 
   return (
     <div className="stack">
+      <PageHeader title="Транзакції">
+        <MonthPicker month={month} onChange={onMonthChange} />
+      </PageHeader>
+
       {editing ? (
         <TransactionForm
           key={editing === 'new' ? 'new' : editing.id}
@@ -40,59 +111,30 @@ export function TransactionsPage({ month }: { month: string }) {
           onDone={() => setEditing(null)}
         />
       ) : (
-        <div className="toolbar">
-          <button onClick={() => setEditing('new')}>+ Додати операцію</button>
-          <input
-            className="search"
-            placeholder="Пошук за нотаткою, категорією, рахунком"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
+        <PrimaryAction label="Нова транзакція" onClick={() => setEditing('new')} />
       )}
 
-      <section className="card">
-        {items.length === 0 ? (
-          <p className="muted">Операцій за цей місяць немає.</p>
-        ) : (
-          <ul className="list tx-list">
-            {items.map((t) => {
-              const account = accountById.get(t.accountId);
-              const currency = account?.currency ?? 'UAH';
-              const category = t.categoryId ? categoryById.get(t.categoryId) : undefined;
-              const title =
-                t.type === 'transfer'
-                  ? `Переказ → ${accountById.get(t.toAccountId ?? '')?.name ?? '?'}`
-                  : (category?.name ?? 'Без категорії');
-              const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '−' : '';
-              return (
-                <li key={t.id}>
-                  <span className="dot" style={{ background: category?.color ?? '#bbb' }} />
-                  <div className="tx-main">
-                    <div>{title}</div>
-                    <div className="muted small">
-                      {t.date} · {account?.name ?? '?'}
-                      {t.note ? ` · ${t.note}` : ''}
-                    </div>
-                  </div>
-                  <div className={`tx-amount ${t.type}`}>
-                    {sign}
-                    {formatMoney(t.amount, currency)}
-                  </div>
-                  <div className="row-actions">
-                    <button className="link" onClick={() => setEditing(t)}>
-                      Змінити
-                    </button>
-                    <button className="link danger" onClick={() => remove(t)}>
-                      Видалити
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
+      <label className="search">
+        <Search aria-hidden size={18} />
+        <input placeholder="Пошук за нотаткою, категорією, рахунком" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </label>
+
+      {groups.length === 0 && <Empty>{q ? 'Нічого не знайдено.' : 'Транзакцій за цей місяць немає.'}</Empty>}
+      {groups.map(([date, list]) => (
+        <section key={date} className="card tight">
+          <h3 className="day-head">{dayLabel(date)}</h3>
+          <ul className="rows">
+            {list.map((t) => (
+              <TransactionRow
+                key={t.id}
+                t={t}
+                onEdit={() => setEditing(t)}
+                onDelete={() => confirm('Видалити транзакцію?') && dispatch({ type: 'transaction/delete', id: t.id })}
+              />
+            ))}
           </ul>
-        )}
-      </section>
+        </section>
+      ))}
     </div>
   );
 }

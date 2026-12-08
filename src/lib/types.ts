@@ -18,6 +18,8 @@ export interface Category {
   name: string;
   kind: CategoryKind;
   color: string;
+  /** Назва іконки з набору в src/lib/icons.tsx */
+  icon?: string;
 }
 
 export type TransactionType = 'income' | 'expense' | 'transfer';

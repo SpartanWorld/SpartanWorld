@@ -64,6 +64,7 @@ export function TransactionForm({ initial, onDone }: Props) {
 
   return (
     <form className="card form" onSubmit={submit}>
+      <h2>{initial ? 'Редагувати транзакцію' : 'Нова транзакція'}</h2>
       <div className="segmented">
         {(Object.keys(TYPE_LABELS) as TransactionType[]).map((t) => (
           <button
@@ -82,7 +83,7 @@ export function TransactionForm({ initial, onDone }: Props) {
           <input
             inputMode="decimal"
             autoFocus
-            placeholder="0.00"
+            placeholder="0"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
@@ -139,7 +140,7 @@ export function TransactionForm({ initial, onDone }: Props) {
             Зараховано, {to!.currency}
             <input
               inputMode="decimal"
-              placeholder="0.00"
+              placeholder="0"
               value={toAmount}
               onChange={(e) => setToAmount(e.target.value)}
             />
@@ -152,10 +153,10 @@ export function TransactionForm({ initial, onDone }: Props) {
       </div>
       {error && <p className="error">{error}</p>}
       <div className="actions">
-        <button type="button" className="secondary" onClick={onDone}>
+        <button type="button" className="btn ghost" onClick={onDone}>
           Скасувати
         </button>
-        <button type="submit">{initial ? 'Зберегти' : 'Додати'}</button>
+        <button type="submit" className="btn">{initial ? 'Зберегти' : 'Додати'}</button>
       </div>
     </form>
   );

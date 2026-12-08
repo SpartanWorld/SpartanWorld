@@ -1,6 +1,9 @@
+import { Archive, ArchiveRestore, Pencil, Trash2, Wallet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { Empty, PageHeader, PrimaryAction } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { accountBalance, centsToInput, CURRENCIES, formatMoney, newId } from '../lib/finance';
+import { toUAH } from '../lib/rates';
 import type { Account, CurrencyCode } from '../lib/types';
 
 /** Як parseAmount, але дозволяє мінус (наприклад, кредитна картка). */
@@ -12,17 +15,20 @@ function parseSigned(value: string): number | null {
 
 export function AccountsPage() {
   const { data, dispatch } = useFinance();
-  const [editing, setEditing] = useState<Account | null>(null);
+  const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState<CurrencyCode>('UAH');
   const [initial, setInitial] = useState('0');
   const [error, setError] = useState('');
 
-  function startEdit(a: Account | null) {
+  const used = (id: string) => data.transactions.some((t) => t.accountId === id || t.toAccountId === id);
+
+  function open(a: Account | 'new' | null) {
     setEditing(a);
-    setName(a?.name ?? '');
-    setCurrency(a?.currency ?? 'UAH');
-    setInitial(a ? centsToInput(a.initialBalance) : '0');
+    const acc = a === 'new' ? null : a;
+    setName(acc?.name ?? '');
+    setCurrency(acc?.currency ?? 'UAH');
+    setInitial(acc ? centsToInput(acc.initialBalance) : '0');
     setError('');
   }
 
@@ -31,98 +37,113 @@ export function AccountsPage() {
     const cents = parseSigned(initial || '0');
     if (!name.trim()) return setError('Вкажіть назву.');
     if (cents === null) return setError('Некоректний початковий баланс.');
+    const base = editing && editing !== 'new' ? editing : null;
     dispatch({
       type: 'account/upsert',
-      account: { ...editing, id: editing?.id ?? newId(), name: name.trim(), currency, initialBalance: cents },
+      account: { ...base, id: base?.id ?? newId(), name: name.trim(), currency, initialBalance: cents },
     });
-    startEdit(null);
+    open(null);
   }
 
   function remove(a: Account) {
-    const used = data.transactions.some((t) => t.accountId === a.id || t.toAccountId === a.id);
-    if (used) {
-      if (confirm('На рахунку є операції, тож його не можна видалити. Архівувати?'))
+    if (used(a.id)) {
+      if (confirm('На рахунку є транзакції, тож його не можна видалити. Архівувати?'))
         dispatch({ type: 'account/upsert', account: { ...a, archived: true } });
     } else if (confirm(`Видалити рахунок «${a.name}»?`)) {
       dispatch({ type: 'account/delete', id: a.id });
     }
   }
 
-  const hasTransactions = editing && data.transactions.some((t) => t.accountId === editing.id || t.toAccountId === editing.id);
+  const editingAccount = editing && editing !== 'new' ? editing : null;
 
   return (
     <div className="stack">
-      <section className="card">
-        <h2>Рахунки</h2>
-        <ul className="list">
-          {data.accounts.map((a) => {
-            const b = accountBalance(a, data.transactions);
-            return (
-              <li key={a.id} className={a.archived ? 'archived' : ''}>
-                <div className="tx-main">
-                  <div>
-                    {a.name} {a.archived && <span className="muted small">(архів)</span>}
-                  </div>
-                  <div className="muted small">{a.currency}</div>
-                </div>
-                <div className={b < 0 ? 'negative' : ''}>{formatMoney(b, a.currency)}</div>
-                <div className="row-actions">
-                  <button className="link" onClick={() => startEdit(a)}>
-                    Змінити
-                  </button>
-                  {a.archived ? (
-                    <button
-                      className="link"
-                      onClick={() => dispatch({ type: 'account/upsert', account: { ...a, archived: false } })}
-                    >
-                      Відновити
-                    </button>
-                  ) : (
-                    <button className="link danger" onClick={() => remove(a)}>
-                      Видалити
-                    </button>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <PageHeader title="Рахунки" />
 
-      <form className="card form" onSubmit={submit}>
-        <h2>{editing ? `Редагувати «${editing.name}»` : 'Новий рахунок'}</h2>
-        <div className="grid">
-          <label>
-            Назва
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="напр. Монобанк" />
-          </label>
-          <label>
-            Валюта
-            <select
-              value={currency}
-              disabled={!!hasTransactions}
-              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-            >
-              {CURRENCIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Початковий баланс
-            <input inputMode="decimal" value={initial} onChange={(e) => setInitial(e.target.value)} />
-          </label>
-        </div>
-        {error && <p className="error">{error}</p>}
-        <div className="actions">
-          {editing && (
-            <button type="button" className="secondary" onClick={() => startEdit(null)}>
+      {editing ? (
+        <form className="card form" onSubmit={submit}>
+          <h2>{editingAccount ? `Редагувати «${editingAccount.name}»` : 'Новий рахунок'}</h2>
+          <div className="grid">
+            <label>
+              Назва
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="напр. Монобанк" />
+            </label>
+            <label>
+              Валюта
+              <select
+                value={currency}
+                disabled={!!editingAccount && used(editingAccount.id)}
+                onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              >
+                {CURRENCIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Початковий баланс
+              <input inputMode="decimal" value={initial} onChange={(e) => setInitial(e.target.value)} />
+            </label>
+          </div>
+          {error && <p className="error">{error}</p>}
+          <div className="actions">
+            <button type="button" className="btn ghost" onClick={() => open(null)}>
               Скасувати
             </button>
-          )}
-          <button type="submit">{editing ? 'Зберегти' : 'Додати'}</button>
-        </div>
-      </form>
+            <button type="submit" className="btn">
+              {editingAccount ? 'Зберегти' : 'Додати'}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <PrimaryAction label="Новий рахунок" onClick={() => open('new')} />
+      )}
+
+      {data.accounts.length === 0 && <Empty>Рахунків ще немає.</Empty>}
+      <div className="account-list">
+        {data.accounts.map((a) => {
+          const b = accountBalance(a, data.transactions);
+          const inUAH = a.currency !== 'UAH' ? toUAH(b, a.currency, data.rates) : null;
+          return (
+            <article key={a.id} className={a.archived ? 'account-card archived' : 'account-card'}>
+              <span className="cat-icon lg neutral">
+                <Wallet aria-hidden />
+              </span>
+              <div className="grow min0">
+                <h3>{a.name}</h3>
+                <div className="muted small">
+                  {a.currency}
+                  {a.archived ? ' · в архіві' : ''}
+                  {inUAH !== null ? ` · ≈ ${formatMoney(inUAH)}` : ''}
+                </div>
+              </div>
+              <strong className={b < 0 ? 'amount expense big' : 'amount big'}>{formatMoney(b, a.currency)}</strong>
+              <span className="row-actions">
+                <button className="icon-btn sm" aria-label="Змінити" onClick={() => open(a)}>
+                  <Pencil />
+                </button>
+                {a.archived ? (
+                  <button
+                    className="icon-btn sm"
+                    aria-label="Відновити з архіву"
+                    onClick={() => dispatch({ type: 'account/upsert', account: { ...a, archived: false } })}
+                  >
+                    <ArchiveRestore />
+                  </button>
+                ) : (
+                  <button
+                    className="icon-btn sm danger"
+                    aria-label={used(a.id) ? 'Архівувати' : 'Видалити'}
+                    onClick={() => remove(a)}
+                  >
+                    {used(a.id) ? <Archive /> : <Trash2 />}
+                  </button>
+                )}
+              </span>
+            </article>
+          );
+        })}
+      </div>
     </div>
   );
 }

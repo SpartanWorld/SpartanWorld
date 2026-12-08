@@ -3,18 +3,18 @@ import type { Account, Budget, Category, ExchangeRates, FinanceData, Transaction
 export const STORAGE_KEY = 'finance-app:v1';
 
 const DEFAULT_CATEGORIES: Array<Omit<Category, 'id'>> = [
-  { name: 'Продукти', kind: 'expense', color: '#e07a5f' },
-  { name: 'Кафе та ресторани', kind: 'expense', color: '#f2a65a' },
-  { name: 'Транспорт', kind: 'expense', color: '#3d85c6' },
-  { name: 'Житло та комуналка', kind: 'expense', color: '#6a4c93' },
-  { name: "Здоров'я", kind: 'expense', color: '#2a9d8f' },
-  { name: 'Розваги', kind: 'expense', color: '#e76f51' },
-  { name: 'Одяг', kind: 'expense', color: '#8d99ae' },
-  { name: "Зв'язок та підписки", kind: 'expense', color: '#457b9d' },
-  { name: 'Інше', kind: 'expense', color: '#999999' },
-  { name: 'Зарплата', kind: 'income', color: '#2b9348' },
-  { name: 'Підробіток', kind: 'income', color: '#55a630' },
-  { name: 'Інші доходи', kind: 'income', color: '#80b918' },
+  { name: 'Продукти', kind: 'expense', color: '#2f5d3a', icon: 'cart' },
+  { name: 'Кафе та ресторани', kind: 'expense', color: '#6b8f5e', icon: 'food' },
+  { name: 'Транспорт', kind: 'expense', color: '#8fae84', icon: 'bus' },
+  { name: 'Житло та комуналка', kind: 'expense', color: '#b5483f', icon: 'home' },
+  { name: "Здоров'я", kind: 'expense', color: '#c98b6b', icon: 'health' },
+  { name: 'Розваги', kind: 'expense', color: '#d4a84f', icon: 'film' },
+  { name: 'Одяг', kind: 'expense', color: '#7c6a9a', icon: 'shirt' },
+  { name: "Зв'язок та підписки", kind: 'expense', color: '#4f7b8a', icon: 'phone' },
+  { name: 'Інше', kind: 'expense', color: '#a9b8a0', icon: 'other' },
+  { name: 'Зарплата', kind: 'income', color: '#2e7d46', icon: 'work' },
+  { name: 'Підробіток', kind: 'income', color: '#55a630', icon: 'cash' },
+  { name: 'Інші доходи', kind: 'income', color: '#80b918', icon: 'gift' },
 ];
 
 export function createInitialData(): FinanceData {

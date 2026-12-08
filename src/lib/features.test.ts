@@ -137,3 +137,39 @@ describe('monthlyTrend', () => {
     ]);
   });
 });
+
+describe('formatting and structure', () => {
+  it('formats money with ₴ and hides zero kopecks', async () => {
+    const { formatMoney, formatSigned } = await import('./finance');
+    const nb = (s: string) => s.replace(/\s/g, ' ');
+    expect(nb(formatMoney(840_000))).toBe('8 400 ₴');
+    expect(nb(formatMoney(123_450))).toBe('1 234,50 ₴');
+    expect(nb(formatSigned(4_800_000))).toBe('+48 000 ₴');
+    expect(nb(formatSigned(-2_640_000))).toBe('−26 400 ₴');
+  });
+
+  it('groups small categories into «Інше»', async () => {
+    const { expenseStructure } = await import('./finance');
+    const data = createInitialData();
+    const amounts = [500, 300, 200, 100, 50];
+    data.transactions = amounts.map((amount, i) => ({
+      id: String(i),
+      type: 'expense' as const,
+      accountId: 'card',
+      amount,
+      categoryId: `cat-${i + 1}`,
+      date: '2026-12-01',
+    }));
+    const s = expenseStructure(data, '2026-12', 3);
+    expect(s.map((x) => [x.name, x.total])).toEqual([
+      ['Продукти', 500],
+      ['Кафе та ресторани', 300],
+      ['Транспорт', 200],
+      ['Інше', 150],
+    ]);
+    expect(s.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1);
+    // 4 категорії при top=3 — показуємо всі, без «Інше»
+    data.transactions.pop();
+    expect(expenseStructure(data, '2026-12', 3).map((x) => x.name)).not.toContain('Інше');
+  });
+});

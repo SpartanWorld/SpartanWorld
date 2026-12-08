@@ -1,12 +1,133 @@
+import { ChevronDown, ChevronRight, CircleCheck, Download, FileText, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { PageHeader } from '../components/ui';
 import { buildImport, parseCsv } from '../lib/csvImport';
 import { useFinance } from '../lib/context';
 import { newId, todayISO } from '../lib/finance';
 import { fetchNbuRates } from '../lib/rates';
 import { createInitialData, isFinanceData } from '../lib/store';
 
+/** 1 транзакція, 2 транзакції, 5 транзакцій */
+export function txCount(n: number) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  const word = m10 === 1 && m100 !== 11 ? 'транзакція' : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? 'транзакції' : 'транзакцій';
+  return `${n} ${word}`;
+}
+
+interface ImportStats {
+  added: number;
+  categorized: number;
+  duplicates: number;
+  invalid: number;
+}
+
+function ImportSection() {
+  const { data, dispatch } = useFinance();
+  const accounts = data.accounts.filter((a) => !a.archived);
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
+  const [showHelp, setShowHelp] = useState(false);
+  const [stats, setStats] = useState<ImportStats | null>(null);
+  const [error, setError] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function importFile(file: File) {
+    setError('');
+    const target = accountId || accounts[0]?.id;
+    if (!target) return setError('Спершу створіть рахунок.');
+    const result = buildImport(parseCsv(await file.text()), target, data.categories, data.transactions, newId);
+    if (!result) {
+      setStats(null);
+      return setError('Не знайшов колонок з датою та сумою. Потрібен CSV з виписки Monobank або файл з колонками «Дата» і «Сума».');
+    }
+    if (result.transactions.length) dispatch({ type: 'transactions/import', transactions: result.transactions });
+    setStats({
+      added: result.transactions.length,
+      categorized: result.transactions.filter((t) => t.categoryId).length,
+      duplicates: result.duplicates,
+      invalid: result.invalid,
+    });
+  }
+
+  return (
+    <section className="card panel">
+      <button className="list-row" onClick={() => setShowHelp(!showHelp)} aria-expanded={showHelp}>
+        <span className="mono-badge">mono</span>
+        <span className="grow">Імпорт Monobank</span>
+        {showHelp ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
+      </button>
+      {showHelp && (
+        <p className="muted small help">
+          У застосунку Monobank: картка → Виписка → оберіть період → CSV. Підійде й інший CSV з колонками «Дата», «Сума» та
+          «Опис». Витрати отримують категорію за MCC-кодом магазину, повторний імпорт не створює дублікатів.
+        </p>
+      )}
+      <label className="list-row">
+        <span className="row-icon">
+          <FileText aria-hidden />
+        </span>
+        <span className="grow nowrap">На рахунок</span>
+        <select className="inline-select" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} ({a.currency})
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className="list-row" onClick={() => fileRef.current?.click()}>
+        <span className="row-icon">
+          <Upload aria-hidden />
+        </span>
+        <span className="grow">Обрати CSV</span>
+        <ChevronRight aria-hidden />
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".csv,text/csv"
+        hidden
+        data-testid="csv-input"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void importFile(f);
+          e.target.value = '';
+        }}
+      />
+      {error && <p className="error">{error}</p>}
+      {stats && (
+        <div className="import-stats" data-testid="import-stats">
+          <div>
+            <CircleCheck aria-hidden />
+            <span className="grow">Додано</span>
+            <span>{txCount(stats.added)}</span>
+          </div>
+          <div>
+            <Sparkles aria-hidden />
+            <span className="grow">Автокатегорії</span>
+            <span>{txCount(stats.categorized)}</span>
+          </div>
+          <div>
+            <CircleCheck aria-hidden />
+            <span className="grow">Дублікати пропущено</span>
+            <span>{txCount(stats.duplicates)}</span>
+          </div>
+          {stats.invalid > 0 && (
+            <div>
+              <CircleCheck aria-hidden />
+              <span className="grow">Не розпізнано рядків</span>
+              <span>{stats.invalid}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function RatesSection() {
   const { data, dispatch } = useFinance();
+  const [mode, setMode] = useState<'auto' | 'manual'>(data.rates?.source === 'manual' ? 'manual' : 'auto');
   const [usd, setUsd] = useState(data.rates ? String(data.rates.USD) : '');
   const [eur, setEur] = useState(data.rates ? String(data.rates.EUR) : '');
   const [status, setStatus] = useState('');
@@ -18,9 +139,9 @@ function RatesSection() {
       dispatch({ type: 'rates/set', rates });
       setUsd(String(rates.USD));
       setEur(String(rates.EUR));
-      setStatus(`Оновлено: курс НБУ на ${rates.date}.`);
+      setStatus(`Курс НБУ на ${rates.date}.`);
     } catch {
-      setStatus('Не вдалося завантажити курси НБУ. Можна ввести їх вручну.');
+      setStatus('Не вдалося завантажити курси НБУ. Перейдіть у режим «Вручну».');
     }
   }
 
@@ -29,104 +150,63 @@ function RatesSection() {
     const e = Number(eur.replace(',', '.'));
     if (!(u > 0) || !(e > 0)) return setStatus('Вкажіть обидва курси більші за нуль.');
     dispatch({ type: 'rates/set', rates: { USD: u, EUR: e, date: todayISO(), source: 'manual' } });
-    setStatus('Курси збережено. Автооновлення вимкнено, доки не натиснете «Оновити з НБУ».');
+    setStatus('Курси збережено.');
   }
 
+  const fmt = (v: number | undefined) =>
+    v ? `${v.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴` : '—';
+
   return (
-    <section className="card">
-      <h2>Курси валют</h2>
-      <p className="muted small">
-        Потрібні, щоб показувати загальний баланс у гривні.{' '}
-        {data.rates
-          ? `Зараз: ${data.rates.source === 'nbu' ? 'НБУ' : 'введені вручну'}, ${data.rates.date}.`
-          : 'Ще не завантажені.'}
-      </p>
-      <div className="rates">
-        <label>
-          1 USD, грн
-          <input inputMode="decimal" value={usd} onChange={(e) => setUsd(e.target.value)} />
-        </label>
-        <label>
-          1 EUR, грн
-          <input inputMode="decimal" value={eur} onChange={(e) => setEur(e.target.value)} />
-        </label>
-      </div>
-      <div className="actions left">
-        <button onClick={() => void refresh()}>Оновити з НБУ</button>
-        <button className="secondary" onClick={saveManual}>
-          Зберегти вручну
+    <section className="card panel">
+      <h2>Курси НБУ</h2>
+      <div className="toggle" role="radiogroup" aria-label="Режим курсів">
+        <button role="radio" aria-checked={mode === 'auto'} className={mode === 'auto' ? 'on' : ''} onClick={() => {
+          setMode('auto');
+          void refresh();
+        }}>
+          Автоматично
+        </button>
+        <button
+          role="radio"
+          aria-checked={mode === 'manual'}
+          className={mode === 'manual' ? 'on' : ''}
+          onClick={() => {
+            setMode('manual');
+            setStatus('Введіть курси: вони збережуться, коли вийдете з поля.');
+          }}
+        >
+          Вручну
         </button>
       </div>
-      {status && <p className="small">{status}</p>}
-    </section>
-  );
-}
-
-function ImportSection() {
-  const { data, dispatch } = useFinance();
-  const accounts = data.accounts.filter((a) => !a.archived);
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? '');
-  const [status, setStatus] = useState('');
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  async function importFile(file: File) {
-    const target = accountId || accounts[0]?.id;
-    if (!target) return setStatus('Спершу створіть рахунок.');
-    const result = buildImport(parseCsv(await file.text()), target, data.categories, data.transactions, newId);
-    if (!result) {
-      return setStatus(
-        'Не знайшов колонок з датою та сумою. Потрібен CSV з виписки Monobank або файл з колонками «Дата» і «Сума».',
-      );
-    }
-    if (result.transactions.length > 0)
-      dispatch({ type: 'transactions/import', transactions: result.transactions });
-    const parts = [`Додано операцій: ${result.transactions.length}`];
-    if (result.duplicates) parts.push(`пропущено дублікатів: ${result.duplicates}`);
-    if (result.invalid) parts.push(`не розпізнано рядків: ${result.invalid}`);
-    setStatus(parts.join(', ') + '.');
-  }
-
-  return (
-    <section className="card form">
-      <h2>Імпорт виписки (CSV)</h2>
+      {(['USD', 'EUR'] as const).map((cc) => (
+        <div className="list-row static" key={cc}>
+          <span className={`flag ${cc.toLowerCase()}`} aria-hidden />
+          <span className="grow">{cc}</span>
+          {mode === 'manual' ? (
+            <input
+              className="rate-input"
+              inputMode="decimal"
+              aria-label={`Курс ${cc}`}
+              value={cc === 'USD' ? usd : eur}
+              onChange={(e) => (cc === 'USD' ? setUsd : setEur)(e.target.value)}
+              onBlur={() => saveManual()}
+            />
+          ) : (
+            <strong>{fmt(data.rates?.[cc])}</strong>
+          )}
+        </div>
+      ))}
       <p className="muted small">
-        У застосунку Monobank: картка → Виписка → обрати період → CSV. Підійде й інший CSV з колонками
-        «Дата», «Сума» та (необовʼязково) «Опис». Витрати отримають категорію за MCC-кодом, решту можна
-        поправити вручну. Повторний імпорт того самого файлу не створює дублікатів.
+        {status ||
+          (data.rates
+            ? `${mode === 'auto' ? 'Курс НБУ' : 'Введено вручну'} на ${data.rates.date}. ${mode === 'auto' ? 'Оновлюється раз на день.' : ''}`
+            : 'Курси ще не завантажені.')}
       </p>
-      <div className="grid">
-        <label>
-          На рахунок
-          <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} ({a.currency})
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="actions left">
-        <button onClick={() => fileRef.current?.click()}>Обрати CSV-файл</button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".csv,text/csv"
-          hidden
-          data-testid="csv-input"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void importFile(f);
-            e.target.value = '';
-          }}
-        />
-      </div>
-      {status && <p className="small">{status}</p>}
     </section>
   );
 }
 
-export function SettingsPage() {
+function BackupSection() {
   const { data, dispatch } = useFinance();
   const fileRef = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
@@ -147,56 +227,60 @@ export function SettingsPage() {
       if (!isFinanceData(parsed)) throw new Error('bad format');
       if (confirm('Замінити всі поточні дані даними з файлу?')) {
         dispatch({ type: 'replace', data: parsed });
-        setMessage('Дані імпортовано.');
+        setMessage('Дані відновлено.');
       }
     } catch {
       setMessage('Не вдалося прочитати файл: це не резервна копія цього застосунку.');
     }
   }
 
-  function reset() {
-    if (confirm('Видалити ВСІ дані? Цю дію не можна скасувати.')) {
-      dispatch({ type: 'replace', data: createInitialData() });
-      setMessage('Дані скинуто.');
-    }
-  }
+  return (
+    <section className="card panel">
+      <h2>Резервна копія</h2>
+      <p className="muted small">
+        Дані зберігаються лише в цьому браузері. Рахунків: {data.accounts.length}, категорій: {data.categories.length},
+        транзакцій: {data.transactions.length}.
+      </p>
+      <button className="btn outline wide" onClick={exportJson}>
+        <Download aria-hidden /> Експорт JSON
+      </button>
+      <button className="btn outline wide" onClick={() => fileRef.current?.click()}>
+        <Upload aria-hidden /> Відновити
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void importJson(f);
+          e.target.value = '';
+        }}
+      />
+      <button
+        className="btn text danger"
+        onClick={() => {
+          if (confirm('Видалити ВСІ дані? Цю дію не можна скасувати.')) {
+            dispatch({ type: 'replace', data: createInitialData() });
+            setMessage('Дані скинуто.');
+          }
+        }}
+      >
+        <RotateCcw aria-hidden size={16} /> Скинути все
+      </button>
+      {message && <p className="small">{message}</p>}
+    </section>
+  );
+}
 
+export function SettingsPage() {
   return (
     <div className="stack">
+      <PageHeader title="Дані" />
       <ImportSection />
       <RatesSection />
-      <section className="card">
-        <h2>Резервна копія</h2>
-        <p className="muted">
-          Усі дані зберігаються лише в цьому браузері (localStorage) і нікуди не надсилаються. Робіть
-          резервну копію, щоб не втратити їх при очищенні браузера або перенести на інший пристрій.
-        </p>
-        <p className="muted small">
-          Рахунків: {data.accounts.length} · Категорій: {data.categories.length} · Операцій:{' '}
-          {data.transactions.length}
-        </p>
-        <div className="actions left">
-          <button onClick={exportJson}>Експорт у JSON</button>
-          <button className="secondary" onClick={() => fileRef.current?.click()}>
-            Імпорт з JSON
-          </button>
-          <button className="secondary danger" onClick={reset}>
-            Скинути все
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/json"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void importJson(f);
-              e.target.value = '';
-            }}
-          />
-        </div>
-        {message && <p>{message}</p>}
-      </section>
+      <BackupSection />
     </div>
   );
 }
