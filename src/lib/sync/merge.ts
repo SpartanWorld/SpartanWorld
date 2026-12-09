@@ -38,9 +38,19 @@ export function mergeData(preferred: FinanceData, other: FinanceData): FinanceDa
         : preferred.rates
       : (preferred.rates ?? other.rates);
 
+  // Залишок з банку беремо найсвіжіший, хоч би з якого пристрою він прийшов.
+  const otherAcc = new Map(other.accounts.map((a) => [a.id, a]));
+  const accounts = unionById(preferred.accounts, other.accounts, deleted).map((a) => {
+    const o = otherAcc.get(a.id);
+    if (o?.bankBalanceAt && (!a.bankBalanceAt || o.bankBalanceAt > a.bankBalanceAt)) {
+      return { ...a, bankBalance: o.bankBalance, bankBalanceAt: o.bankBalanceAt, initialBalance: o.initialBalance };
+    }
+    return a;
+  });
+
   const merged: FinanceData = {
     ...preferred,
-    accounts: unionById(preferred.accounts, other.accounts, deleted),
+    accounts,
     categories: unionById(preferred.categories, other.categories, deleted),
     transactions: unionById(preferred.transactions, other.transactions, deleted),
     recurring,
