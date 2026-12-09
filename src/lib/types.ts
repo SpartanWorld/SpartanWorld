@@ -163,7 +163,8 @@ export interface Inflow {
   fact?: Cents;
   paid?: boolean;
   invoiced?: boolean;
-  source?: 'fop' | 'card';
+  /** Куди зайшли гроші: «ФОП», «Картка», «Готівка» або свій варіант (старі записи: fop/card). */
+  source?: string;
   categoryId?: string;
   note?: string;
 }

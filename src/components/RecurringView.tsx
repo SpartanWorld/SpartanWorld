@@ -6,6 +6,7 @@ import { CategoryIcon } from '../lib/icons';
 import { nextDueDate, recurringMonthlyTotals } from '../lib/recurring';
 import type { Recurring } from '../lib/types';
 import { Empty, PrimaryAction } from './ui';
+import { AccountSelect, CategorySelect } from './AddableSelect';
 
 export function formatDay(date: string) {
   const [y, m, d] = date.split('-').map(Number);
@@ -73,24 +74,11 @@ function RecurringForm({ initial, onDone }: { initial?: Recurring; onDone: () =>
         </label>
         <label>
           Рахунок
-          <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} ({a.currency})
-              </option>
-            ))}
-          </select>
+          <AccountSelect value={accountId} onChange={setAccountId} />
         </label>
         <label>
           Категорія
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-            <option value="">Без категорії</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <CategorySelect kind={type === 'income' ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} />
         </label>
         <label>
           День місяця

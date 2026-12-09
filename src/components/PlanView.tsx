@@ -6,6 +6,7 @@ import { copyPlanFrom, defaultCopySource, planMonths, planTable, type PlanRow } 
 import type { PlanItem } from '../lib/types';
 import { CategoryIcon } from '../lib/icons';
 import { Empty } from './ui';
+import { CategorySelect } from './AddableSelect';
 
 /** 12 345,6 ₴ → «12 346» (без символу, щоб таблиця була вузькою). */
 function num(cents: number) {
@@ -201,13 +202,7 @@ export function PlanView({ month }: { month: string }) {
 
   const form = draft && (
     <form className="plan-form" onSubmit={save}>
-      <select value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })} aria-label="Категорія">
-        {expenseCats.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
+      <CategorySelect kind="expense" empty={null} value={draft.categoryId} onChange={(id) => setDraft({ ...draft, categoryId: id })} ariaLabel="Категорія" />
       <input placeholder="На що (необовʼязково)" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} aria-label="На що" />
       <input inputMode="decimal" placeholder="Сума, ₴" value={draft.amount} autoFocus onChange={(e) => setDraft({ ...draft, amount: e.target.value })} aria-label="Сума" />
       {error && <p className="error">{error}</p>}

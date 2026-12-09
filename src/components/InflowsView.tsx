@@ -2,7 +2,8 @@ import { Copy, FileCheck2, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useFinance } from '../lib/context';
 import { centsToInput, formatMonth, newId, parseAmount, shiftMonth, todayISO } from '../lib/finance';
-import { clientNames, clientTotals, inflowTotals, inflowsOf, planUAH } from '../lib/inflows';
+import { clientNames, clientTotals, inflowTotals, inflowsOf, planUAH, sourceLabel, sourceOptions } from '../lib/inflows';
+import { AddableSelect, CategorySelect } from './AddableSelect';
 import type { CurrencyCode, Inflow } from '../lib/types';
 import { Cell, Tick } from './PlanView';
 import { Empty } from './ui';
@@ -19,7 +20,7 @@ interface Draft {
   amount: string;
   currency: CurrencyCode;
   fact: string;
-  source: '' | 'fop' | 'card';
+  source: string;
   categoryId: string;
   invoiced: boolean;
   paid: boolean;
@@ -34,7 +35,7 @@ function toDraft(x: Inflow): Draft {
     amount: centsToInput(x.amount),
     currency: x.currency,
     fact: x.fact != null ? centsToInput(x.fact) : '',
-    source: x.source ?? '',
+    source: sourceLabel(x.source),
     categoryId: x.categoryId ?? '',
     invoiced: !!x.invoiced,
     paid: !!x.paid,
@@ -50,7 +51,7 @@ export function InflowsView({ month }: { month: string }) {
   const totals = inflowTotals(items, data);
   const today = todayISO();
   const names = clientNames(data);
-  const incomeCats = data.categories.filter((c) => c.kind === 'income');
+  const sources = sourceOptions(data);
   const prev = shiftMonth(month, -1);
   const have = new Set(items.map((x) => x.client.trim().toLowerCase()));
   const prevToCopy = inflowsOf(data, prev).filter((x) => !have.has(x.client.trim().toLowerCase()));
@@ -72,7 +73,7 @@ export function InflowsView({ month }: { month: string }) {
       amount: '',
       currency: 'UAH',
       fact: '',
-      source: 'fop',
+      source: 'ФОП',
       categoryId: '',
       invoiced: false,
       paid: false,
@@ -141,22 +142,23 @@ export function InflowsView({ month }: { month: string }) {
         </label>
         <label>
           Куди
-          <select value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value as Draft['source'] })}>
-            <option value="fop">ФОП</option>
-            <option value="card">Картка</option>
+          <AddableSelect
+            value={draft.source}
+            onChange={(v) => setDraft({ ...draft, source: v })}
+            onAdd={(name) => name}
+            placeholder="Напр. Готівка, Wise"
+          >
+            {[...new Set([...sources, ...(draft.source ? [draft.source] : [])])].map((o) => (
+              <option key={o} value={o}>
+                {o}
+              </option>
+            ))}
             <option value="">—</option>
-          </select>
+          </AddableSelect>
         </label>
         <label>
           Категорія
-          <select value={draft.categoryId} onChange={(e) => setDraft({ ...draft, categoryId: e.target.value })}>
-            <option value="">—</option>
-            {incomeCats.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <CategorySelect kind="income" empty="—" value={draft.categoryId} onChange={(id) => setDraft({ ...draft, categoryId: id })} />
         </label>
         <label className="wide">
           Нотатка
@@ -244,7 +246,7 @@ export function InflowsView({ month }: { month: string }) {
                       <span className="inflow-client">{x.client}</span>
                       <span className={`inflow-meta${late ? ' late' : ''}`}>
                         {ddmm(x.date)}
-                        {x.source && <i>{x.source === 'fop' ? 'ФОП' : 'Картка'}</i>}
+                        {x.source && <i>{sourceLabel(x.source)}</i>}
                         {x.invoiced && !x.paid && (
                           <i className="ok">
                             <FileCheck2 aria-hidden size={12} /> рахунок

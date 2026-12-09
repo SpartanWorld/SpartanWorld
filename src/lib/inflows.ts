@@ -112,3 +112,17 @@ export function inflowReminders(data: Pick<FinanceData, 'inflows'>, today: strin
   }
   return out.sort((a, b) => b.overdue - a.overdue);
 }
+
+const LEGACY: Record<string, string> = { fop: 'ФОП', card: 'Картка' };
+/** Назва джерела для показу (старі значення fop/card → ФОП/Картка). */
+export const sourceLabel = (s?: string) => (s ? LEGACY[s] ?? s : '');
+
+/** Варіанти «Куди»: стандартні + ті, що вже траплялись у записах. */
+export function sourceOptions(data: Pick<FinanceData, 'inflows'>): string[] {
+  const out = ['ФОП', 'Картка', 'Готівка'];
+  for (const x of data.inflows ?? []) {
+    const l = sourceLabel(x.source);
+    if (l && !out.some((o) => o.toLowerCase() === l.toLowerCase())) out.push(l);
+  }
+  return out;
+}

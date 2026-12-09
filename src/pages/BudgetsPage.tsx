@@ -10,6 +10,7 @@ import { Empty, PageHeader, PrimaryAction, ProgressBar, Tabs } from '../componen
 import { useFinance } from '../lib/context';
 import { budgetProgress, centsToInput, formatMoney, parseAmount, type BudgetProgress } from '../lib/finance';
 import { CategoryIcon } from '../lib/icons';
+import { CategorySelect } from '../components/AddableSelect';
 
 function amountNoSymbol(cents: number) {
   return formatMoney(cents).replace(/\s?₴$/, '');
@@ -131,17 +132,23 @@ function BudgetsView({ month }: { month: string }) {
           <div className="grid">
             <label>
               Категорія
-              <select
-                value={form.categoryId}
-                disabled={form.editing}
-                onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-              >
-                {free.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+              {form.editing ? (
+                <select value={form.categoryId} disabled>
+                  {free.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <CategorySelect
+                  kind="expense"
+                  empty={null}
+                  value={form.categoryId}
+                  only={(id) => !data.budgets.some((b) => b.categoryId === id)}
+                  onChange={(id) => setForm({ ...form, categoryId: id })}
+                />
+              )}
             </label>
             <label>
               Ліміт на місяць, ₴
