@@ -15,6 +15,10 @@ export interface Account {
   bankBalance?: Cents;
   /** Коли отримано bankBalance (мс). */
   bankBalanceAt?: number;
+  /** Не враховувати в загальному балансі (напр. готівкові запаси). */
+  excludeFromTotal?: boolean;
+  /** Назва групи: рахунки однієї групи в різних валютах показуються однією карткою (напр. «Готівка»). */
+  group?: string;
 }
 
 export type CategoryKind = 'income' | 'expense';

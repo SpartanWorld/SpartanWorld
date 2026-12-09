@@ -80,3 +80,18 @@ describe('доходи місяця в бюджеті', () => {
     expect(r.net).toBe(2000000 - r.tax);
   });
 });
+
+describe('запаси поза балансом', () => {
+  it('рахунки з excludeFromTotal не входять у загальний баланс, але рахуються як запаси', async () => {
+    const { totalInUAH, reservesInUAH } = await import('./rates');
+    const { totalsByCurrency } = await import('./finance');
+    const accounts = [
+      { id: 'card', name: 'Картка', currency: 'UAH' as const, initialBalance: 100000 },
+      { id: 'c1', name: 'Готівка', group: 'Готівка', currency: 'UAH' as const, initialBalance: 50000, excludeFromTotal: true },
+      { id: 'c2', name: 'Готівка', group: 'Готівка', currency: 'USD' as const, initialBalance: 10000, excludeFromTotal: true },
+    ];
+    expect(totalInUAH(accounts, [], rates)).toBe(100000);
+    expect(totalsByCurrency(accounts, [])).toEqual({ UAH: 100000 });
+    expect(reservesInUAH(accounts, [], rates)).toBe(50000 + 400000);
+  });
+});

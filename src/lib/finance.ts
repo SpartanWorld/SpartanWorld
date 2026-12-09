@@ -96,7 +96,7 @@ export function totalsByCurrency(
 ): Partial<Record<CurrencyCode, Cents>> {
   const totals: Partial<Record<CurrencyCode, Cents>> = {};
   for (const a of accounts) {
-    if (a.archived) continue;
+    if (a.archived || a.excludeFromTotal) continue;
     totals[a.currency] = (totals[a.currency] ?? 0) + accountBalance(a, transactions);
   }
   return totals;

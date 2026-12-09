@@ -8,7 +8,7 @@ import { MonthPicker } from '../components/MonthPicker';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { accountBalance, budgetProgress, formatMoney, monthSummary, sortTransactions, todayISO, totalsByCurrency } from '../lib/finance';
-import { totalInUAH } from '../lib/rates';
+import { reservesInUAH, totalInUAH } from '../lib/rates';
 import { upcoming } from '../lib/recurring';
 import { formatDay } from '../components/RecurringView';
 import { CategoryIcon } from '../lib/icons';
@@ -23,6 +23,7 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
   const debts = debtTotals(data, todayISO());
   const multiCurrency = Object.keys(totals).length > 1;
   const totalUAH = totalInUAH(data.accounts, data.transactions, data.rates);
+  const reserves = reservesInUAH(data.accounts, data.transactions, data.rates);
   const uah = monthSummary(data, month).find((s) => s.currency === 'UAH') ?? {
     currency: 'UAH' as const,
     income: 0,
@@ -66,16 +67,17 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
               : 'Лише гривневі рахунки: курси валют ще не завантажені.'}
           </p>
         )}
-        {(capital > 0 || debts.lent > 0 || debts.borrowed > 0) && (
+        {(capital > 0 || reserves > 0 || debts.lent > 0 || debts.borrowed > 0) && (
           <p className="hero-note">
             {[
+              reserves > 0 && `+ запаси ${formatMoney(Math.round(reserves / 100) * 100)}`,
               capital > 0 && `+ капітал ${formatMoney(Math.round(capital / 100) * 100)}`,
               debts.lent > 0 && `+ мені винні ${formatMoney(Math.round(debts.lent / 100) * 100)}`,
               debts.borrowed > 0 && `− я винен ${formatMoney(Math.round(debts.borrowed / 100) * 100)}`,
             ]
               .filter(Boolean)
               .join(' ')}{' '}
-            = статки {formatMoney(Math.round(((totalUAH ?? totals.UAH ?? 0) + capital + debts.lent - debts.borrowed) / 100) * 100)}
+            = статки {formatMoney(Math.round(((totalUAH ?? totals.UAH ?? 0) + reserves + capital + debts.lent - debts.borrowed) / 100) * 100)}
           </p>
         )}
         <button className="hero-toggle" onClick={toggleAccounts} aria-expanded={showAccounts}>
