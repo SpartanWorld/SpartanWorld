@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { accountBalance } from '../finance';
 import { createInitialData, reducer } from '../store';
 import type { MonoAccount, MonoStatementItem } from './api';
-import { itemsToTransactions, knownMonoIds, monoAccountName, newLocalAccount, ownBalance } from './importer';
+import { CASH_CATEGORY, itemsToTransactions, jarsToGoals, knownMonoIds, monoAccountName, newLocalAccount, ownBalance } from './importer';
 
 const black: MonoAccount = {
   id: 'acc-black',
@@ -38,21 +38,46 @@ describe('monobank importer', () => {
     expect(newLocalAccount({ ...usd, currencyCode: 985 })).toBeNull();
   });
 
-  it('maps items to transactions with MCC categories and cash withdrawals', () => {
-    const data = setup();
+  it('maps items to transactions with MCC categories, cash withdrawals and jars', () => {
+    let data = setup();
+    data = reducer(data, { type: 'category/upsert', category: { id: 'sv', name: 'Відкладення', kind: 'expense', color: '#000' } });
     const acc = data.accounts.find((a) => a.id === 'mono-acc-black')!;
-    const cash = data.accounts.find((a) => a.id === 'cash')!;
     const txs = itemsToTransactions(
-      [item('1', -25_000, 5411), item('2', 1_000_000), item('3', -50_000, 6011), item('4', -1000, 4829)],
+      [item('1', -25_000, 5411), item('2', 1_000_000), item('3', -50_000, 6011), item('4', -1000, 4829), { ...item('5', -3000, 4829), description: 'На банку «Відпустка»' }],
       acc,
       data.categories,
-      cash,
     );
-    expect(txs.map((x) => x.type)).toEqual(['expense', 'income', 'transfer', 'expense']);
+    expect(txs.map((x) => x.type)).toEqual(['expense', 'income', 'expense', 'expense', 'expense']);
     const groceries = data.categories.find((c) => c.name === 'Продукти')!;
     expect(txs[0]).toMatchObject({ id: 'mono-1', amount: 25_000, categoryId: groceries.id, date: '2026-12-05', note: 'op 1' });
-    expect(txs[2]).toMatchObject({ toAccountId: 'cash', amount: 50_000 });
+    expect(txs[2]).toMatchObject({ categoryId: CASH_CATEGORY.id, amount: 50_000 });
     expect(txs[3].categoryId).toBeUndefined();
+    expect(txs[4].categoryId).toBe('sv');
+    const applied = reducer(data, { type: 'mono/apply', transactions: txs });
+    expect(applied.categories.some((c) => c.id === CASH_CATEGORY.id)).toBe(true);
+  });
+
+  it('converts old cash transfers into expenses', () => {
+    let data = setup();
+    data = { ...data, transactions: [{ id: 'mono-9', type: 'transfer', accountId: 'mono-acc-black', toAccountId: 'cash', amount: 500, date: '2026-12-01', importKey: 'mono:9' }] };
+    const fixed = reducer(data, { type: 'mono/apply', transactions: [] });
+    expect(fixed.transactions[0]).toMatchObject({ type: 'expense', categoryId: CASH_CATEGORY.id });
+    expect(fixed.transactions[0].toAccountId).toBeUndefined();
+    expect(accountBalance(fixed.accounts.find((a) => a.id === 'cash')!, fixed.transactions)).toBe(0);
+    expect(reducer(fixed, { type: 'mono/apply', transactions: [] })).toBe(fixed);
+  });
+
+  it('turns jars into goals and updates them', () => {
+    const data = setup();
+    const goals = jarsToGoals([{ id: 'j1', title: 'Відпустка', currencyCode: 980, balance: 150_000, goal: 500_000 }, { id: 'j2', title: 'USD', currencyCode: 840, balance: 1000, goal: null }], [], 41.5);
+    expect(goals).toHaveLength(2);
+    expect(goals[1]).toMatchObject({ saved: 41_500, target: 41_500, monoJarId: 'j2' });
+    const withGoals = reducer(data, { type: 'mono/apply', transactions: [], goals });
+    expect(withGoals.goals?.map((g) => g.id)).toEqual(['jar-j1', 'jar-j2']);
+    const updated = jarsToGoals([{ id: 'j1', title: 'Відпустка', currencyCode: 980, balance: 200_000, goal: 500_000 }], withGoals.goals!);
+    const after = reducer(withGoals, { type: 'mono/apply', transactions: [], goals: updated });
+    expect(after.goals?.find((g) => g.id === 'jar-j1')?.saved).toBe(200_000);
+    expect(reducer(after, { type: 'mono/apply', transactions: [], goals: updated })).toBe(after);
   });
 
   it('does not duplicate on repeated import and respects deleted operations', () => {

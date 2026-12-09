@@ -1,10 +1,12 @@
 import { categoryNameForMcc } from '../csvImport';
 import { accountBalance } from '../finance';
-import type { Account, Category, CurrencyCode, FinanceData, Transaction } from '../types';
-import type { MonoAccount, MonoStatementItem } from './api';
+import type { Account, Category, CurrencyCode, FinanceData, Goal, Transaction } from '../types';
+import type { MonoAccount, MonoJar, MonoStatementItem } from './api';
 
 const CURRENCIES: Record<number, CurrencyCode> = { 980: 'UAH', 840: 'USD', 978: 'EUR' };
 const CASH_MCC = 6011;
+/** Категорія для зняття готівки: однаковий id на всіх пристроях. */
+export const CASH_CATEGORY: Category = { id: 'cat-cash', name: 'Готівка', kind: 'expense', color: '#8a9a5b', icon: 'cash' };
 
 export const currencyFor = (code: number): CurrencyCode | undefined => CURRENCIES[code];
 
@@ -45,46 +47,77 @@ function localDate(unixSeconds: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Готівковий рахунок, куди записуємо зняття в банкоматі (якщо такий є). */
-export function findCashAccount(accounts: Account[]): Account | undefined {
-  return accounts.find((a) => !a.archived && !a.monoId && a.currency === 'UAH' && /готів/i.test(a.name));
-}
-
 /** Операції виписки → транзакції застосунку. Id детерміновані, тож повторний імпорт нічого не дублює. */
-export function itemsToTransactions(
-  items: MonoStatementItem[],
-  account: Account,
-  categories: Category[],
-  cashAccount?: Account,
-): Transaction[] {
-  const byName = new Map(categories.map((c) => [`${c.kind}:${c.name}`, c.id]));
+export function itemsToTransactions(items: MonoStatementItem[], account: Account, categories: Category[]): Transaction[] {
+  const byName = new Map(categories.map((c) => [`${c.kind}:${c.name.toLowerCase()}`, c.id]));
+  const savings = byName.get('expense:відкладення');
   const result: Transaction[] = [];
   for (const item of items) {
     if (!item.amount) continue;
-    const base = {
+    const note = [item.description, item.comment].filter((s) => s && s.trim()).join(' · ').trim();
+    const mcc = item.mcc || item.originalMcc || 0;
+    const tx: Transaction = {
       id: `mono-${item.id}`,
+      type: item.amount > 0 ? 'income' : 'expense',
       accountId: account.id,
       amount: Math.abs(item.amount),
       date: localDate(item.time),
       importKey: `mono:${item.id}`,
     };
-    const note = [item.description, item.comment].filter((s) => s && s.trim()).join(' · ').trim();
-    const mcc = item.mcc || item.originalMcc || 0;
-    let tx: Transaction;
-    if (item.amount < 0 && mcc === CASH_MCC && cashAccount && account.currency === 'UAH') {
-      tx = { ...base, type: 'transfer', toAccountId: cashAccount.id };
-    } else if (item.amount > 0) {
-      tx = { ...base, type: 'income' };
-    } else {
-      tx = { ...base, type: 'expense' };
+    if (tx.type === 'expense') {
+      // Зняття готівки — витрата (готівку окремо не ведемо), поповнення банки — відкладення.
       const name = categoryNameForMcc(item.mcc) ?? (item.originalMcc ? categoryNameForMcc(item.originalMcc) : undefined);
-      const categoryId = name ? byName.get(`expense:${name}`) : undefined;
+      const categoryId =
+        mcc === CASH_MCC
+          ? CASH_CATEGORY.id
+          : savings && /банк/i.test(item.description)
+            ? savings
+            : name
+              ? byName.get(`expense:${name.toLowerCase()}`)
+              : undefined;
       if (categoryId) tx.categoryId = categoryId;
     }
     if (note) tx.note = note;
     result.push(tx);
   }
   return result;
+}
+
+/** Перша версія імпорту записувала зняття готівки переказом на «Готівку». Робимо з них витрати. */
+function cashTransfersToExpenses(transactions: Transaction[], accounts: Account[]): Transaction[] | null {
+  const mono = new Set(accounts.filter((a) => a.monoId).map((a) => a.id));
+  let changed = false;
+  const out = transactions.map((t) => {
+    if (t.type !== 'transfer' || !t.importKey?.startsWith('mono:') || t.importKey.includes('+')) return t;
+    if (!t.toAccountId || mono.has(t.toAccountId)) return t;
+    changed = true;
+    const { toAccountId: _to, toAmount: _ta, ...rest } = t;
+    return { ...rest, type: 'expense' as const, categoryId: CASH_CATEGORY.id };
+  });
+  return changed ? out : null;
+}
+
+/** Банки Monobank як цілі заощаджень (суми в гривні). */
+export function jarsToGoals(jars: MonoJar[], existing: Goal[], usdRate?: number, eurRate?: number): Goal[] {
+  const rate = (code: number) => (code === 980 ? 1 : code === 840 ? usdRate : code === 978 ? eurRate : undefined);
+  const out: Goal[] = [];
+  for (const j of jars) {
+    const r = rate(j.currencyCode);
+    if (!r) continue;
+    const prev = existing.find((g) => g.monoJarId === j.id);
+    const saved = Math.round(j.balance * r);
+    out.push({
+      id: prev?.id ?? `jar-${j.id}`,
+      name: j.title,
+      target: j.goal ? Math.round(j.goal * r) : Math.max(saved, prev?.target ?? 0),
+      saved,
+      color: prev?.color ?? '#1f3d2b',
+      icon: prev?.icon ?? 'piggy',
+      monoJarId: j.id,
+      ...(prev?.deadline ? { deadline: prev.deadline } : {}),
+    });
+  }
+  return out;
 }
 
 /** Id операцій Monobank, які вже є в даних (або видалені користувачем). */
@@ -149,6 +182,8 @@ export interface MonoApply {
   transactions: Transaction[];
   /** Поточний баланс з банку за id локального рахунку: підганяємо початковий залишок, щоб збігався. */
   balances?: Record<string, number>;
+  /** Банки Monobank (цілі заощаджень). */
+  goals?: Goal[];
 }
 
 export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
@@ -159,6 +194,22 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
     accounts = i === -1 ? [...accounts, acc] : accounts.map((a, j) => (j === i ? { ...a, ...acc } : a));
     changed = true;
   }
+  let categories = state.categories;
+  const usesCash = action.transactions.some((t) => t.categoryId === CASH_CATEGORY.id);
+  const migrated = cashTransfersToExpenses(state.transactions, accounts);
+  if ((usesCash || migrated) && !categories.some((c) => c.id === CASH_CATEGORY.id)) {
+    categories = [...categories, CASH_CATEGORY];
+    changed = true;
+  }
+  if (migrated) changed = true;
+  let goals = state.goals ?? [];
+  for (const g of action.goals ?? []) {
+    const i = goals.findIndex((x) => x.id === g.id);
+    const same = i !== -1 && JSON.stringify(goals[i]) === JSON.stringify(g);
+    if (same || (state.deleted ?? []).includes(g.id)) continue;
+    goals = i === -1 ? [...goals, g] : goals.map((x, j) => (j === i ? g : x));
+    changed = true;
+  }
   const known = knownMonoIds(state);
   const fresh = action.transactions.filter((t) => {
     const id = t.importKey?.slice(5) ?? '';
@@ -166,7 +217,7 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
     known.add(id);
     return true;
   });
-  const paired = pairMonoTransfers([...state.transactions, ...fresh], accounts);
+  const paired = pairMonoTransfers([...(migrated ?? state.transactions), ...fresh], accounts);
   const transactions = paired.transactions;
   if (action.balances) {
     accounts = accounts.map((a) => {
@@ -180,5 +231,5 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
   }
   if (fresh.length === 0 && paired.removed.length === 0 && !changed) return state;
   const deleted = paired.removed.length ? [...new Set([...(state.deleted ?? []), ...paired.removed])] : state.deleted;
-  return { ...state, accounts, transactions, ...(deleted ? { deleted } : {}) };
+  return { ...state, accounts, categories, goals, transactions, ...(deleted ? { deleted } : {}) };
 }

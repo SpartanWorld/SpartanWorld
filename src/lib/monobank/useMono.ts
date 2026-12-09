@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { reducer, type Action } from '../store';
 import type { Account, FinanceData } from '../types';
 import { fetchClientInfo, fetchStatement, MonoError, type MonoClientInfo, type MonoStatementItem } from './api';
-import { findCashAccount, itemsToTransactions, localIdFor, newLocalAccount, ownBalance } from './importer';
+import { itemsToTransactions, jarsToGoals, localIdFor, newLocalAccount, ownBalance } from './importer';
 
 /** Налаштування Monobank лише цього пристрою. Токен не потрапляє ні в хмару, ні в резервну копію. */
 const KEY = 'finance-app:mono';
@@ -152,6 +152,10 @@ export async function runMono(known?: MonoClientInfo) {
     const balances = Object.fromEntries(
       linked.map((a) => [a.id, ownBalance(info.accounts.find((m) => m.id === a.monoId)!)]),
     );
+    // Банки (накопичення) — як цілі заощаджень, суми оновлюються щоразу.
+    const startData = getData();
+    const goals = jarsToGoals(info.jars ?? [], startData.goals ?? [], startData.rates?.USD, startData.rates?.EUR);
+    dispatch({ type: 'mono/apply', transactions: [], balances, goals });
     const now = Math.floor(Date.now() / 1000);
     for (const account of linked) {
       const monoId = account.monoId!;
@@ -170,7 +174,7 @@ export async function runMono(known?: MonoClientInfo) {
         }
         const data = getData();
         const current = data.accounts.find((a) => a.id === account.id) ?? account;
-        const txs = itemsToTransactions(items, current, data.categories, findCashAccount(data.accounts));
+        const txs = itemsToTransactions(items, current, data.categories);
         const before = getData().transactions.length;
         dispatch({ type: 'mono/apply', transactions: txs, balances });
         added += Math.max(0, getData().transactions.length - before);
@@ -214,6 +218,8 @@ export function useMonoAuto(data: FinanceData, dispatchAction: (a: Action) => vo
     dispatchAction(a);
   };
   useEffect(() => {
+    // Переводимо старі записи (зняття готівки як переказ) у новий формат.
+    if (ref.current.accounts.some((a) => a.monoId)) dispatch({ type: 'mono/apply', transactions: [] });
     const tick = () => {
       const s = readMono();
       if (s.token && !run.running && navigator.onLine && Date.now() - (s.lastRun ?? 0) > AUTO_EVERY) void runMono();

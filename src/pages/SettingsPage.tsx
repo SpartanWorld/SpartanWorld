@@ -187,7 +187,9 @@ function RatesSection() {
       </div>
       {(['USD', 'EUR'] as const).map((cc) => (
         <div className="list-row static" key={cc}>
-          <span className={`flag ${cc.toLowerCase()}`} aria-hidden />
+          <span className="cur-badge" aria-hidden>
+            {cc === 'USD' ? '$' : '€'}
+          </span>
           <span className="grow">{cc}</span>
           {mode === 'manual' ? (
             <input

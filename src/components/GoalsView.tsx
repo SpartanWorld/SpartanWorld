@@ -124,7 +124,10 @@ function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
       <CategoryIcon category={{ name: goal.name, icon: goal.icon, color: goal.color }} size="lg" />
       <div className="budget-body">
         <div className="budget-top">
-          <h3>{goal.name}</h3>
+          <h3>
+            {goal.name}
+            {goal.monoJarId && <span className="mono-tag">банка mono</span>}
+          </h3>
           <div className="budget-amount">
             {formatMoney(goal.saved).replace(/\s?₴$/, '')} <span className="muted">/ {formatMoney(goal.target)}</span>
           </div>
@@ -142,9 +145,11 @@ function GoalCard({ goal, onEdit }: { goal: Goal; onEdit: () => void }) {
                 : `Лишилось ${formatMoney(p.remaining)}`}
           </span>
           <span className="row-actions">
-            <button className="icon-btn sm" aria-label="Поповнити" onClick={() => setAdding(!adding)}>
-              <Plus />
-            </button>
+            {!goal.monoJarId && (
+              <button className="icon-btn sm" aria-label="Поповнити" onClick={() => setAdding(!adding)}>
+                <Plus />
+              </button>
+            )}
             <button className="icon-btn sm" aria-label="Змінити" onClick={onEdit}>
               <Pencil />
             </button>

@@ -88,6 +88,8 @@ export interface Goal {
   deadline?: string;
   icon?: string;
   color: string;
+  /** Id банки Monobank: сума оновлюється з банку автоматично. */
+  monoJarId?: string;
 }
 
 export interface FinanceData {

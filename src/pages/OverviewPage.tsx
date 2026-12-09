@@ -1,4 +1,5 @@
-import { ChevronRight, Wallet } from 'lucide-react';
+import { ChevronDown, ChevronRight, Wallet } from 'lucide-react';
+import { useState } from 'react';
 import type { PageProps } from '../App';
 import { MonthPicker } from '../components/MonthPicker';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
@@ -27,6 +28,17 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
     .sort((a, b) => b.ratio - a.ratio)
     .slice(0, 3);
   const next = upcoming(data, 3);
+  // Список рахунків згорнутий за замовчуванням, щоб не перевантажувати огляд. Нульові ховаємо.
+  const [showAccounts, setShowAccounts] = useState(() => localStorage.getItem('finance-app:show-accounts') === '1');
+  const toggleAccounts = () => {
+    localStorage.setItem('finance-app:show-accounts', showAccounts ? '0' : '1');
+    setShowAccounts(!showAccounts);
+  };
+  const withBalance = data.accounts
+    .filter((a) => !a.archived)
+    .map((a) => ({ a, balance: accountBalance(a, data.transactions) }));
+  const visible = withBalance.filter((x) => x.balance !== 0).sort((x, y) => Math.abs(y.balance) - Math.abs(x.balance));
+  const hiddenZero = withBalance.length - visible.length;
   const recent = sortTransactions(data.transactions)
     .filter((t) => t.date.startsWith(month))
     .slice(0, 5);
@@ -49,17 +61,22 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
               : 'Лише гривневі рахунки: курси валют ще не завантажені.'}
           </p>
         )}
-        <ul className="hero-accounts">
-          {data.accounts
-            .filter((a) => !a.archived)
-            .map((a) => (
+        <button className="hero-toggle" onClick={toggleAccounts} aria-expanded={showAccounts}>
+          {showAccounts ? 'Сховати рахунки' : `Рахунки: ${visible.length}`}
+          <ChevronDown aria-hidden size={16} className={showAccounts ? 'flip' : ''} />
+        </button>
+        {showAccounts && (
+          <ul className="hero-accounts">
+            {visible.map(({ a, balance }) => (
               <li key={a.id}>
                 <Wallet aria-hidden size={18} />
                 <span className="grow">{a.name}</span>
-                <strong>{formatMoney(accountBalance(a, data.transactions), a.currency)}</strong>
+                <strong>{formatMoney(balance, a.currency)}</strong>
               </li>
             ))}
-        </ul>
+            {hiddenZero > 0 && <li className="muted small">Ще {hiddenZero} з нульовим балансом</li>}
+          </ul>
+        )}
       </section>
 
       <SummaryTiles summary={uah} />

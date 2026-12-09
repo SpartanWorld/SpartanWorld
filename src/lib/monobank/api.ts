@@ -14,9 +14,20 @@ export interface MonoAccount {
   iban?: string;
 }
 
+/** Банка (накопичення). Суми в копійках валюти банки. */
+export interface MonoJar {
+  id: string;
+  title: string;
+  description?: string;
+  currencyCode: number;
+  balance: number;
+  goal?: number | null;
+}
+
 export interface MonoClientInfo {
   name: string;
   accounts: MonoAccount[];
+  jars?: MonoJar[];
 }
 
 export interface MonoStatementItem {
