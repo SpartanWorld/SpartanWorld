@@ -32,6 +32,15 @@ describe('перекази між своїми рахунками', () => {
     expect(r.transactions[0]).toMatchObject({ type: 'transfer', accountId: 'usd', toAccountId: 'fop', amount: 100_000, toAmount: 4_100_000 });
   });
 
+  it('поповнення валютної картки з гривневої без слів в описі — за курсом', () => {
+    // 464,69 $ за ~19 750 ₴ (курс 42,5 при НБУ 41,5 — спред банку).
+    const r = run([t('a', 'expense', 'uah', 1_974_933, '2026-12-03', 'Переказ'), t('b', 'income', 'usd', 46_469, '2026-12-03', 'Поповнення')]);
+    expect(r.removed).toEqual(['b']);
+    expect(r.transactions[0]).toMatchObject({ type: 'transfer', toAccountId: 'usd', toAmount: 46_469 });
+    const far = run([t('a', 'expense', 'uah', 2_500_000, '2026-12-03', 'Переказ'), t('b', 'income', 'usd', 46_469, '2026-12-03', 'Поповнення')]);
+    expect(far.removed).toEqual([]);
+  });
+
   it('обмін з курсом, що сильно відрізняється, не обʼєднується', () => {
     const r = run([t('a', 'expense', 'usd', 100_000, '2026-12-03', 'Продаж валюти'), t('b', 'income', 'fop', 2_000_000, '2026-12-03', 'Продаж валюти')]);
     expect(r.removed).toEqual([]);

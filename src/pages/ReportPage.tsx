@@ -2,6 +2,7 @@ import { Check, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { PageProps } from '../App';
 import { TagsCard } from '../components/TagsCard';
+import { TransactionForm } from '../components/TransactionForm';
 import { Donut } from '../components/Donut';
 import { MonthPicker } from '../components/MonthPicker';
 import { TrendChart } from '../components/TrendChart';
@@ -54,6 +55,7 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
   const [showCats, setShowCats] = useState(false);
   const [trendCur, setTrendCur] = useState<CurrencyCode>('UAH');
   const [openCat, setOpenCat] = useState<string | null>(null);
+  const [editTx, setEditTx] = useState<string | null>(null);
 
   const period: Period =
     preset === 'month'
@@ -173,7 +175,15 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
 
       <section className="card">
         {structure.length ? (
-          <Donut slices={structure} total={uah.expense} />
+          <Donut
+            slices={structure}
+            total={uah.expense}
+            onSelect={(key) => {
+              if (key === 'rest') return;
+              setOpenCat(key === 'none' ? NONE : key);
+              setTimeout(() => document.getElementById('all-cats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+            }}
+          />
         ) : (
           <Empty>Витрат у гривні за цей період немає.</Empty>
         )}
@@ -211,7 +221,7 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
       )}
 
       {all.length > 0 && (
-        <section className="card">
+        <section className="card" id="all-cats">
           <h2>Усі категорії</h2>
           <ul className="rows">
             {all.map((c) => {
@@ -233,15 +243,30 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
                   </button>
                   {isOpen && (
                     <ul className="cat-txs">
-                      {txs.slice(0, 50).map((t) => (
-                        <li key={t.id}>
-                          <span className="muted">
-                            {t.date.slice(8, 10)}.{t.date.slice(5, 7)}
-                          </span>
-                          <span className="grow ellipsis">{t.note || 'Без опису'}</span>
-                          <span className="amount">{formatMoney(t.amount)}</span>
-                        </li>
-                      ))}
+                      {txs.slice(0, 50).map((t) => {
+                        const baseId = t.id.split('#')[0];
+                        const original = data.transactions.find((x) => x.id === baseId);
+                        if (editTx === baseId && original)
+                          return (
+                            <li key={t.id}>
+                              <TransactionForm key={baseId} initial={original} onDone={() => setEditTx(null)} />
+                            </li>
+                          );
+                        return (
+                          <li key={t.id}>
+                            <button className="tx-btn" onClick={() => setEditTx(baseId)} title="Відкрити і змінити">
+                              <span className="muted">
+                                {t.date.slice(8, 10)}.{t.date.slice(5, 7)}
+                              </span>
+                              <span className="grow ellipsis">
+                                {t.note || 'Без опису'}
+                                {t.tags?.length ? <span className="tx-tags"> #{t.tags.join(' #')}</span> : null}
+                              </span>
+                              <span className="amount">{formatMoney(t.amount)}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
                       {txs.length > 50 && <li className="muted small">Ще {txs.length - 50}…</li>}
                     </ul>
                   )}

@@ -25,7 +25,8 @@ export interface PairOptions {
  * Знаходить пари «витрата з одного свого рахунку + дохід на інший свій рахунок» і робить з них переказ.
  * - Та сама валюта і сума, той самий день — переказ.
  * - Та сама валюта і сума, сусідній день — якщо в описі є ознаки переказу між своїми рахунками.
- * - Різні валюти, до 1 дня — якщо в описі є ознаки обміну, а курс не відрізняється від НБУ більш ніж на 10 %.
+ * - Різні валюти, до 1 дня — якщо в описі є ознаки обміну (курс у межах 10 % від НБУ),
+ *   або без ознак, коли курс майже як у НБУ (−5…+6 %): поповнення валютної картки з гривневої.
  */
 export function pairOwnTransfers(
   transactions: Transaction[],
@@ -51,12 +52,12 @@ export function pairOwnTransfers(
     if (pass2) return pass2;
     return incomes.find((i) => {
       if (used.has(i.id) || i.accountId === exp.accountId || same(i) || dayDiff(i.date, exp.date) > 1) return false;
-      if (!words(i, FX_WORDS)) return false;
       const a = uahPer(cur, rates);
       const b = uahPer(acc.get(i.accountId)!.currency, rates);
-      if (!a || !b) return true;
-      const ratio = (exp.amount * a) / (i.amount * b);
-      return ratio > 0.9 && ratio < 1.1;
+      const ratio = a && b ? (exp.amount * a) / (i.amount * b) : null;
+      if (words(i, FX_WORDS) || words(i, OWN_WORDS)) return ratio === null || (ratio > 0.9 && ratio < 1.1);
+      // Без підказок в описі: обмін між своїми рахунками впізнаємо за курсом, близьким до НБУ (спред банку до ~5 %).
+      return ratio !== null && ratio > 0.95 && ratio < 1.06;
     });
   };
 

@@ -1,7 +1,7 @@
 import { formatMoney, type StructureSlice } from '../lib/finance';
 
 const R = 70;
-const STROKE = 46;
+const STROKE = 40;
 const C = 2 * Math.PI * R;
 
 function pct(share: number) {
@@ -9,7 +9,7 @@ function pct(share: number) {
 }
 
 /** Кільцева діаграма структури витрат з підписами відсотків і легендою. */
-export function Donut({ slices, total }: { slices: StructureSlice[]; total: number }) {
+export function Donut({ slices, total, onSelect }: { slices: StructureSlice[]; total: number; onSelect?: (key: string) => void }) {
   // Без копійок і з обмеженою шириною, щоб сума вміщалась у кільце.
   const centre = formatMoney(Math.round(total / 100) * 100);
   let offset = 0;
@@ -53,15 +53,15 @@ export function Donut({ slices, total }: { slices: StructureSlice[]; total: numb
               </text>
             );
           })}
-        <text x={100} y={88} textAnchor="middle" className="donut-center-label">
+        <text x={100} y={90} textAnchor="middle" className="donut-center-label">
           Витрати
         </text>
         <text
           x={100}
-          y={114}
+          y={112}
           textAnchor="middle"
           className="donut-center-value"
-          {...(centre.length > 8 ? { textLength: Math.min(86, centre.length * 10.5), lengthAdjust: 'spacingAndGlyphs' } : {})}
+          style={{ fontSize: Math.min(17, 72 / (centre.length * 0.6)) }}
         >
           {centre}
         </text>
@@ -71,10 +71,12 @@ export function Donut({ slices, total }: { slices: StructureSlice[]; total: numb
         <ul>
           {slices.map((s) => (
             <li key={s.key}>
-              <i className="legend-dot" style={{ background: s.color }} />
-              <span className="legend-name">{s.name}</span>
-              <span className="legend-value">{formatMoney(s.total)}</span>
-              <span className="legend-pct">{pct(s.share)}</span>
+              <button className="legend-btn" disabled={!onSelect} onClick={() => onSelect?.(s.key)}>
+                <i className="legend-dot" style={{ background: s.color }} />
+                <span className="legend-name">{s.name}</span>
+                <span className="legend-value">{formatMoney(s.total)}</span>
+                <span className="legend-pct">{pct(s.share)}</span>
+              </button>
             </li>
           ))}
         </ul>

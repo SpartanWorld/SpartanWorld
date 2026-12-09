@@ -2,7 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { reducer, type Action } from '../store';
 import type { Account, FinanceData } from '../types';
 import { fetchClientInfo, fetchStatement, MonoError, type MonoClientInfo, type MonoStatementItem } from './api';
-import { fixDoubledInitial, itemsToTransactions, jarsToGoals, tableDuplicates, localIdFor, newLocalAccount, ownBalance } from './importer';
+import { fixDoubledInitial, pairMonoTransfers, itemsToTransactions, jarsToGoals, tableDuplicates, localIdFor, newLocalAccount, ownBalance } from './importer';
 
 /** Налаштування Monobank лише цього пристрою. Токен не потрапляє ні в хмару, ні в резервну копію. */
 const KEY = 'finance-app:mono';
@@ -236,8 +236,12 @@ export function useMonoAuto(data: FinanceData, dispatchAction: (a: Action) => vo
   // Дані можуть прийти з хмари вже після запуску: виправляємо подвоєння щоразу, коли воно знаходиться.
   useEffect(() => {
     if (!data.accounts.some((a) => a.monoId)) return;
-    if (fixDoubledInitial(data.accounts, data.transactions) || tableDuplicates(data.transactions, data.accounts).length) {
+    if (
+      fixDoubledInitial(data.accounts, data.transactions) ||
+      tableDuplicates(data.transactions, data.accounts).length ||
+      pairMonoTransfers(data.transactions, data.accounts, data.rates).removed.length
+    ) {
       dispatch({ type: 'mono/apply', transactions: [] });
     }
-  }, [data.accounts, data.transactions]);
+  }, [data.accounts, data.transactions, data.rates]);
 }
