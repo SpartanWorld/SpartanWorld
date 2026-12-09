@@ -2,6 +2,7 @@ import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Plus, Trash2 } fr
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFinance } from '../lib/context';
 import { centsToInput, formatMonth, newId, parseAmount } from '../lib/finance';
+import { incomeBreakdown } from '../lib/budgetIncome';
 import { copyPlanFrom, defaultCopySource, planMonths, planTable, type PlanRow } from '../lib/plan';
 import type { PlanItem } from '../lib/types';
 import { CategoryIcon } from '../lib/icons';
@@ -97,6 +98,9 @@ export function Tick({ on, onClick, label }: { on: boolean; onClick: () => void;
 export function PlanView({ month }: { month: string }) {
   const { data, dispatch } = useFinance();
   const table = planTable(data, month);
+  const money = incomeBreakdown(data, month);
+  const planNoTax = table.rows.filter((r) => !/податк/i.test(r.category?.name ?? '')).reduce((sum, r) => sum + r.plan, 0);
+  const free = money.net - planNoTax;
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
@@ -233,6 +237,25 @@ export function PlanView({ month }: { month: string }) {
   const left = table.plan - table.fact;
   return (
     <section className="card plan">
+      <div className="plan-summary income-strip" title={money.source === 'inflows' ? 'З вкладки «Надходження»' : 'З доходів на рахунках'}>
+        <div>
+          <span className="muted small">Надійшло</span>
+          <strong className="positive">{num(money.income)} ₴</strong>
+          {money.expected > 0 && <span className="muted tiny">+ {num(money.expected)} очікується</span>}
+        </div>
+        <div>
+          <span className="muted small">Податки</span>
+          <strong>{num(money.tax)} ₴</strong>
+        </div>
+        <div>
+          <span className="muted small">Чистими</span>
+          <strong>{num(money.net)} ₴</strong>
+        </div>
+        <div>
+          <span className="muted small">{free >= 0 ? 'Вільно після плану' : 'Бракує на план'}</span>
+          <strong className={free >= 0 ? 'positive' : 'negative'}>{num(Math.abs(free))} ₴</strong>
+        </div>
+      </div>
       <div className="plan-summary">
         <div>
           <span className="muted small">План</span>

@@ -662,3 +662,13 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
   .account-card .grow { flex: 1 1 calc(100% - 94px); }
   .account-card .amount { margin-left: 90px; }
 }
+.tax-mode { margin: 0; }
+.tax-deadlines { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 4px; font-size: 0.92rem; }
+.tax-q-months .tax-q-head, .tax-q-months .tax-q-row { grid-template-columns: minmax(60px, 1fr) repeat(4, minmax(0, 1fr)); }
+.tax-q-row.clickable { cursor: pointer; }
+.tax-q-row.clickable:hover { background: var(--surface-2); }
+.tax-q-row.sel { background: var(--surface-2); border-radius: 8px; }
+.chip.sm { padding: 4px 10px; font-size: 0.82rem; }
+.income-strip > div { background: var(--green-soft, var(--surface-2)); }
+.muted.tiny { font-size: 0.72rem; }
+.tax-head { flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
