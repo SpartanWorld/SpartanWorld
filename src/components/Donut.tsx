@@ -10,6 +10,8 @@ function pct(share: number) {
 
 /** Кільцева діаграма структури витрат з підписами відсотків і легендою. */
 export function Donut({ slices, total }: { slices: StructureSlice[]; total: number }) {
+  // Без копійок і з обмеженою шириною, щоб сума вміщалась у кільце.
+  const centre = formatMoney(Math.round(total / 100) * 100);
   let offset = 0;
   const arcs = slices.map((s) => {
     const start = offset;
@@ -54,8 +56,14 @@ export function Donut({ slices, total }: { slices: StructureSlice[]; total: numb
         <text x={100} y={88} textAnchor="middle" className="donut-center-label">
           Витрати
         </text>
-        <text x={100} y={114} textAnchor="middle" className="donut-center-value">
-          {formatMoney(total)}
+        <text
+          x={100}
+          y={114}
+          textAnchor="middle"
+          className="donut-center-value"
+          {...(centre.length > 8 ? { textLength: Math.min(86, centre.length * 10.5), lengthAdjust: 'spacingAndGlyphs' } : {})}
+        >
+          {centre}
         </text>
       </svg>
       <div className="legend-table">

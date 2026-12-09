@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { formatMoney, formatMonth, type TrendPoint } from '../lib/finance';
+import type { CurrencyCode } from '../lib/types';
 
 const W = 600;
 const H = 200;
@@ -24,7 +25,7 @@ function compact(cents: number) {
 }
 
 /** Стовпчики доходів і витрат по місяцях. Наведення або дотик показує суми місяця. */
-export function TrendChart({ points }: { points: TrendPoint[] }) {
+export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[]; currency?: CurrencyCode }) {
   const lastWithData = points.reduce((acc, p, i) => (p.income || p.expense ? i : acc), points.length - 1);
   const [selected, setSelected] = useState<number | null>(null);
   const active = selected ?? lastWithData;
@@ -80,13 +81,13 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
         <div className="trend-detail" aria-live="polite">
           <span className="trend-month">{monthTitle(cur.month)}</span>
           <span>
-            <i className="swatch bar-income" /> {formatMoney(cur.income)}
+            <i className="swatch bar-income" /> {formatMoney(cur.income, currency)}
           </span>
           <span>
-            <i className="swatch bar-expense" /> {formatMoney(cur.expense)}
+            <i className="swatch bar-expense" /> {formatMoney(cur.expense, currency)}
           </span>
           <span className={cur.income - cur.expense >= 0 ? 'positive' : 'negative'}>
-            Залишок {formatMoney(cur.income - cur.expense)}
+            Залишок {formatMoney(cur.income - cur.expense, currency)}
           </span>
         </div>
       )}

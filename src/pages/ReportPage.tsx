@@ -1,7 +1,6 @@
 import { Check, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { PageProps } from '../App';
-import { ClientsCard } from '../components/ClientsCard';
 import { TagsCard } from '../components/TagsCard';
 import { Donut } from '../components/Donut';
 import { MonthPicker } from '../components/MonthPicker';
@@ -16,7 +15,8 @@ import {
   formatMoney,
   formatMonth,
   monthEnd,
-  monthlyTrend,
+  inPeriod,
+  monthlyTrendIn,
   monthsOf,
   monthSummary,
   shiftMonth,
@@ -24,6 +24,7 @@ import {
 } from '../lib/finance';
 import { CategoryIcon } from '../lib/icons';
 import { compareWithPrevious } from '../lib/notifications';
+import type { CurrencyCode } from '../lib/types';
 
 /** «Порівняно з листопадом» */
 const MONTH_INSTRUMENTAL = ['січнем', 'лютим', 'березнем', 'квітнем', 'травнем', 'червнем', 'липнем', 'серпнем', 'вереснем', 'жовтнем', 'листопадом', 'груднем'];
@@ -51,6 +52,8 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
   const [to, setTo] = useState(() => todayISO());
   const [cats, setCats] = useState<Set<string>>(new Set());
   const [showCats, setShowCats] = useState(false);
+  const [trendCur, setTrendCur] = useState<CurrencyCode>('UAH');
+  const [openCat, setOpenCat] = useState<string | null>(null);
 
   const period: Period =
     preset === 'month'
@@ -76,7 +79,8 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
   const structure = expenseStructure(scoped, period, 3);
   const all = expensesByCategory(scoped, period);
   const months = monthsOf(period);
-  const trend = typeof period === 'string' ? monthlyTrend(scoped, month, 6) : monthlyTrend(scoped, months.slice(-24));
+  const trend =
+    typeof period === 'string' ? monthlyTrendIn(scoped, month, 6, trendCur) : monthlyTrendIn(scoped, months.slice(-24), 0, trendCur);
   const cmp = compareWithPrevious(scoped, month, todayISO());
   const totalDiff = cmp.current - cmp.previous;
   const prevName = MONTH_INSTRUMENTAL[Number(cmp.prevMonth.slice(5, 7)) - 1];
@@ -210,24 +214,66 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
         <section className="card">
           <h2>Усі категорії</h2>
           <ul className="rows">
-            {all.map((c) => (
-              <li key={c.categoryId ?? 'none'}>
-                <CategoryIcon category={c.category} size="sm" />
-                <span className="grow">{c.category?.name ?? 'Без категорії'}</span>
-                <span className="muted small">{Math.round((c.total / uah.expense) * 100)} %</span>
-                <strong className="amount">{formatMoney(c.total)}</strong>
-              </li>
-            ))}
+            {all.map((c) => {
+              const key = c.categoryId ?? NONE;
+              const isOpen = openCat === key;
+              const txs = isOpen
+                ? expandSplits(scoped.transactions)
+                    .filter((t) => t.type === 'expense' && (t.categoryId ?? NONE) === key && inPeriod(t.date, period))
+                    .filter((t) => (data.accounts.find((a) => a.id === t.accountId)?.currency ?? 'UAH') === 'UAH')
+                    .sort((a, b) => b.amount - a.amount)
+                : [];
+              return (
+                <li key={key} className="cat-row">
+                  <button className="cat-row-btn" onClick={() => setOpenCat(isOpen ? null : key)} aria-expanded={isOpen}>
+                    <CategoryIcon category={c.category} size="sm" />
+                    <span className="grow">{c.category?.name ?? 'Без категорії'}</span>
+                    <span className="muted small">{Math.round((c.total / uah.expense) * 100)} %</span>
+                    <strong className="amount">{formatMoney(c.total)}</strong>
+                  </button>
+                  {isOpen && (
+                    <ul className="cat-txs">
+                      {txs.slice(0, 50).map((t) => (
+                        <li key={t.id}>
+                          <span className="muted">
+                            {t.date.slice(8, 10)}.{t.date.slice(5, 7)}
+                          </span>
+                          <span className="grow ellipsis">{t.note || 'Без опису'}</span>
+                          <span className="amount">{formatMoney(t.amount)}</span>
+                        </li>
+                      ))}
+                      {txs.length > 50 && <li className="muted small">Ще {txs.length - 50}…</li>}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
 
-      <ClientsCard period={period} />
       <TagsCard period={period} />
 
       <section className="card">
-        <h2>{typeof period === 'string' ? 'Динаміка за 6 місяців' : 'Динаміка по місяцях'}</h2>
-        <TrendChart points={trend} />
+        <div className="trend-head">
+          <h2>{typeof period === 'string' ? 'Динаміка за 6 місяців' : 'Динаміка по місяцях'}</h2>
+          <div className="chip-wrap" role="tablist" aria-label="Валюта показу">
+            {(['UAH', 'USD', 'EUR'] as CurrencyCode[]).map((c) => (
+              <button
+                key={c}
+                role="tab"
+                aria-selected={trendCur === c}
+                className={`chip${trendCur === c ? ' on' : ''}`}
+                disabled={c !== 'UAH' && !data.rates?.[c as 'USD' | 'EUR']}
+                onClick={() => setTrendCur(c)}
+              >
+                {c === 'UAH' ? '₴' : c === 'USD' ? '$' : '€'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <TrendChart points={trend} currency={trendCur} />
+        {trendCur !== 'UAH' && <p className="muted small">Усі рахунки, переведено за поточним курсом НБУ.</p>}
       </section>
     </div>
   );

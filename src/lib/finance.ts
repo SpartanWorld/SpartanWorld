@@ -256,6 +256,37 @@ export function monthlyTrend(
   return months.map((m) => points.get(m)!);
 }
 
+/**
+ * Динаміка по місяцях у вибраній валюті показу: операції з усіх рахунків переводяться за курсом НБУ
+ * (з гривні — діленням на курс валюти). Без курсу валютні операції пропускаються.
+ */
+export function monthlyTrendIn(
+  data: Pick<FinanceData, 'accounts' | 'transactions' | 'rates'>,
+  endMonth: string | string[],
+  count: number,
+  display: CurrencyCode,
+): TrendPoint[] {
+  const months = Array.isArray(endMonth)
+    ? endMonth
+    : Array.from({ length: count }, (_, i) => shiftMonth(endMonth, i - count + 1));
+  const points = new Map(months.map((m) => [m, { month: m, income: 0, expense: 0 }]));
+  const currencyOf = new Map(data.accounts.map((a) => [a.id, a.currency]));
+  const rate = (c: CurrencyCode) => (c === 'UAH' ? 1 : data.rates?.[c]);
+  const out = rate(display);
+  if (!out) return monthlyTrend(data, endMonth, count, 'UAH');
+  for (const t of data.transactions) {
+    if (t.type === 'transfer') continue;
+    const p = points.get(monthOf(t.date));
+    if (!p) continue;
+    const r = rate(currencyOf.get(t.accountId) ?? 'UAH');
+    if (!r) continue;
+    const v = Math.round((t.amount * r) / out);
+    if (t.type === 'income') p.income += v;
+    else p.expense += v;
+  }
+  return months.map((m) => points.get(m)!);
+}
+
 export interface StructureSlice {
   key: string;
   name: string;
