@@ -14,6 +14,7 @@ import { useFinance } from './lib/context';
 import { NotificationBell } from './components/NotificationBell';
 import { SyncBadge } from './components/SyncCard';
 import { Welcome } from './components/Welcome';
+import { LockScreen } from './components/LockScreen';
 import { monthOf, todayISO } from './lib/finance';
 import { AccountsPage } from './pages/AccountsPage';
 import { BudgetsPage } from './pages/BudgetsPage';
@@ -49,6 +50,7 @@ export function App() {
   };
   const pageProps = { month, onMonthChange: setMonth, onNavigate: go, initialView: sub.view };
 
+  if (sync.configured && !sync.user) return <LockScreen />;
   // Після входу в Google привітання не показуємо: дані вже є в хмарі або користувач налаштує їх сам.
   if (!data.onboarded && data.transactions.length === 0 && !sync.user) return <Welcome />;
 

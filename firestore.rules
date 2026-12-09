@@ -1,9 +1,27 @@
 rules_version = '2';
-// Кожен користувач може читати й змінювати лише власний документ users/{uid}.
+// Доступ лише для двох Google-акаунтів власника. Адреси не зберігаються відкрито:
+// порівнюємо SHA-256 від підтвердженої адреси (ті самі хеші в src/lib/sync/access.ts).
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    function owner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && hashing.sha256(request.auth.token.email.lower()).toHexString().lower() in [
+          'c7fb7d923ad6e5fabbf61b6c6643d78bc73612ee74a9264eeb79d5414376fe42',
+          '3f55b9dfcff5831569e570062764a10df101dcba329912e02c7bedbcb0d8eb99'
+        ];
     }
+
+    // Спільні дані обох акаунтів.
+    match /vault/main {
+      allow read, write: if owner();
+    }
+
+    // Старий документ першої версії синхронізації: лише читання власником для перенесення.
+    match /users/{uid} {
+      allow read: if owner() && request.auth.uid == uid;
+    }
+
+    // Усе інше заборонено.
   }
 }
