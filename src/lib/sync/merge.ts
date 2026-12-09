@@ -56,6 +56,7 @@ export function mergeData(preferred: FinanceData, other: FinanceData): FinanceDa
     recurring,
     goals: unionById(preferred.goals, other.goals, deleted),
     plan: unionById(preferred.plan, other.plan, deleted),
+    planFacts: unionById(preferred.planFacts, other.planFacts, deleted),
     rules: unionById(preferred.rules, other.rules, deleted),
     clients: unionById(preferred.clients, other.clients, deleted),
     assets: unionById(preferred.assets, other.assets, deleted),

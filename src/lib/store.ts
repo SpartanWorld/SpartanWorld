@@ -1,4 +1,4 @@
-import type { Account, Asset, AssetValue, Debt, DebtPayment, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
+import type { Cents, PlanFact, Account, Asset, AssetValue, Debt, DebtPayment, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
 import { applyMono, type MonoApply } from './monobank/importer';
@@ -79,6 +79,8 @@ export type Action =
   | { type: 'data/merge'; file: MergeFile }
   | { type: 'plan/upsert'; items: PlanItem[] }
   | { type: 'plan/delete'; id: string }
+  | { type: 'planFact/set'; month: string; categoryId: string; amount: Cents | null; id: string }
+  | { type: 'planOrder/set'; order: string[] }
   | { type: 'tax/set'; tax: TaxSettings }
   | { type: 'rule/upsert'; rule: CategoryRule }
   | { type: 'rule/delete'; id: string }
@@ -228,6 +230,17 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       return state.categories.some((c) => c.id === action.category.id)
         ? state
         : { ...state, categories: [...state.categories, action.category] };
+    case 'planFact/set': {
+      // Одна поправка на категорію й місяць; видалення позначаємо, щоб синхронізація не повернула.
+      const same = (state.planFacts ?? []).filter((f) => f.month === action.month && f.categoryId === action.categoryId);
+      const rest = (state.planFacts ?? []).filter((f) => !same.includes(f));
+      const deleted = same.length ? [...new Set([...(state.deleted ?? []), ...same.map((f) => f.id)])] : state.deleted;
+      if (action.amount === null) return { ...state, planFacts: rest, deleted };
+      const fact: PlanFact = { id: action.id, month: action.month, categoryId: action.categoryId, amount: action.amount };
+      return { ...state, planFacts: [...rest, fact], deleted };
+    }
+    case 'planOrder/set':
+      return { ...state, planOrder: action.order };
     case 'plan/upsert': {
       let plan = state.plan ?? [];
       for (const item of action.items) plan = upsert(plan, item);

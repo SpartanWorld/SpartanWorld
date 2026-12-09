@@ -586,3 +586,25 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .debt-card.overdue { border-color: var(--red); }
 .cat-icon.debt-lent { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); }
 .cat-icon.debt-borrowed { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }
+
+/* План: іконки, перетягування, редагування клітинок */
+.cat-icon.xs { width: 22px; height: 22px; border-radius: 7px; flex: none; }
+.cat-icon.xs svg { width: 13px; height: 13px; }
+.plan-name .drag-handle { display: grid; place-items: center; width: 16px; height: 28px; flex: none; color: var(--muted); cursor: grab; touch-action: none; opacity: 0.55; }
+.plan-name .drag-handle:hover { opacity: 1; }
+.plan-group.dragging { background: var(--surface-2); border-radius: 10px; box-shadow: var(--shadow); position: relative; z-index: 2; }
+.plan-group.dragging .drag-handle { cursor: grabbing; opacity: 1; }
+.plan-open { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; text-align: left; padding: 6px 0; color: inherit; font: inherit; background: none; border: 0; cursor: pointer; }
+.plan-row.cat .plan-name { gap: 2px; padding: 0; }
+.plan-num.cell { cursor: text; border-radius: 6px; padding: 4px 2px; user-select: none; }
+.plan-num.cell:hover { background: var(--surface-2); }
+.plan-num.cell.manual { text-decoration: underline dotted; text-underline-offset: 3px; }
+.plan-cell-input { width: 100%; min-width: 0; padding: 4px 6px; border-radius: 6px; border: 1.5px solid var(--primary); background: var(--surface); font: inherit; font-size: 0.9rem; text-align: right; }
+.plan-open-body { padding: 0 0 8px 37px; display: grid; gap: 4px; }
+.plan-txs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 0.86rem; }
+.plan-txs li { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.plan-tx-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-txs strong { font-variant-numeric: tabular-nums; }
+.plan-assign { grid-column: 2 / -1; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.8rem; color: var(--muted); max-width: 100%; }
+.plan-open .muted.small { white-space: nowrap; }
+@media (max-width: 480px) { .plan-open .unplanned { display: none; } }
