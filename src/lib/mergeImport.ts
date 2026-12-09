@@ -2,7 +2,7 @@ import { newId } from './finance';
 import type { FinanceData } from './types';
 
 /** Файл з даними для додавання (не заміни): історія з таблиці тощо. */
-export type MergeFile = Partial<Pick<FinanceData, 'accounts' | 'categories' | 'transactions' | 'budgets'>> & {
+export type MergeFile = Partial<Pick<FinanceData, 'accounts' | 'categories' | 'transactions' | 'budgets' | 'plan'>> & {
   kind: 'dh-merge';
   source?: string;
 };
@@ -41,6 +41,13 @@ export function mergeImport(state: FinanceData, file: MergeFile, makeId: () => s
     const categoryId = catMap.get(b.categoryId) ?? b.categoryId;
     if (!budgets.some((x) => x.categoryId === categoryId)) budgets.push({ categoryId, limit: b.limit });
   }
+  const planIds = new Set((state.plan ?? []).map((p) => p.id));
+  const plan = [
+    ...(state.plan ?? []),
+    ...(file.plan ?? [])
+      .filter((p) => !planIds.has(p.id) && !deleted.has(p.id))
+      .map((p) => ({ ...p, categoryId: catMap.get(p.categoryId) ?? p.categoryId })),
+  ];
   // Імпортований рахунок, якого ще не було, отримує всі свої операції з файлу, тож його баланс як у файлі.
-  return { ...state, categories, accounts, transactions: [...state.transactions, ...fresh], budgets, onboarded: true };
+  return { ...state, categories, accounts, transactions: [...state.transactions, ...fresh], budgets, plan, onboarded: true };
 }

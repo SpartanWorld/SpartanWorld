@@ -92,6 +92,18 @@ export interface Goal {
   monoJarId?: string;
 }
 
+/** Рядок плану на місяць (як у таблиці бюджету): категорія, на що саме, сума і чи вже оплачено. */
+export interface PlanItem {
+  id: string;
+  /** YYYY-MM */
+  month: string;
+  categoryId: string;
+  /** На що саме: «ЄП», «Ноутбук»… Порожнє — уся категорія. */
+  name?: string;
+  amount: Cents;
+  done?: boolean;
+}
+
 export interface FinanceData {
   version: 1;
   accounts: Account[];
@@ -101,6 +113,7 @@ export interface FinanceData {
   rates?: ExchangeRates;
   recurring?: Recurring[];
   goals?: Goal[];
+  plan?: PlanItem[];
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
   /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */
