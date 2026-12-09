@@ -75,6 +75,8 @@ export function formatMonth(month: string): string {
 
 /** Поточний баланс рахунку з урахуванням усіх транзакцій. */
 export function accountBalance(account: Account, transactions: Transaction[]): Cents {
+  // Для рахунків Monobank джерело правди — залишок у банку, а не сума імпортованих операцій.
+  if (account.bankBalance !== undefined) return account.bankBalance;
   let balance = account.initialBalance;
   for (const t of transactions) {
     if (t.type === 'income' && t.accountId === account.id) balance += t.amount;

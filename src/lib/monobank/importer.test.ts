@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { accountBalance } from '../finance';
 import { createInitialData, reducer } from '../store';
 import type { MonoAccount, MonoStatementItem } from './api';
-import { CASH_CATEGORY, itemsToTransactions, jarsToGoals, knownMonoIds, monoAccountName, newLocalAccount, ownBalance } from './importer';
+import { mergeData } from '../sync/merge';
+import type { Account, Transaction } from '../types';
+import { CASH_CATEGORY, fixDoubledInitial, itemsToTransactions, localIdFor, tableDuplicates, jarsToGoals, knownMonoIds, monoAccountName, newLocalAccount, ownBalance } from './importer';
 
 const black: MonoAccount = {
   id: 'acc-black',
@@ -117,5 +119,53 @@ describe('monobank importer', () => {
     expect(accountBalance(updated, data.transactions)).toBe(50_000);
     const same = reducer(data, { type: 'mono/apply', transactions: [], balances: { [acc.id]: 50_000 } });
     expect(same).toBe(data);
+  });
+});
+
+describe('баланс рахунків Monobank', () => {
+  it('баланс дорівнює залишку в банку і не подвоюється після завантаження історії', () => {
+    let data = setup();
+    const acc = localIdFor('acc-white');
+    // Спершу залишок без історії, потім історія, як у runMono.
+    data = reducer(data, { type: 'mono/apply', transactions: [], balances: { [acc]: 20_000 } });
+    const txs = itemsToTransactions([item('w1', 15_000), item('w2', 5_000)], data.accounts.find((a) => a.id === acc)!, data.categories);
+    data = reducer(data, { type: 'mono/apply', transactions: txs, balances: { [acc]: 20_000 } });
+    expect(accountBalance(data.accounts.find((a) => a.id === acc)!, data.transactions)).toBe(20_000);
+  });
+
+  it('злиття зі старою копією рахунку не повертає подвоєний баланс', () => {
+    let data = setup();
+    const acc = localIdFor('acc-white');
+    const early = reducer(data, { type: 'mono/apply', transactions: [], balances: { [acc]: 20_000 }, balancesAt: 1000 });
+    const txs = itemsToTransactions([item('w1', 20_000)], early.accounts.find((a) => a.id === acc)!, early.categories);
+    data = reducer(early, { type: 'mono/apply', transactions: txs, balances: { [acc]: 20_000 }, balancesAt: 2000 });
+    // Старий запис рахунку «перемагає» при злитті, але операції — з нової копії.
+    const merged = mergeData(early, data);
+    expect(accountBalance(merged.accounts.find((a) => a.id === acc)!, merged.transactions)).toBe(20_000);
+  });
+
+  it('виправляє вже подвоєний початковий залишок', () => {
+    const accounts: Account[] = [{ id: 'm', name: 'ФОП', currency: 'UAH', initialBalance: 7000, monoId: 'x' }];
+    const transactions: Transaction[] = [
+      { id: 'a', type: 'income', accountId: 'm', amount: 10_000, date: '2026-12-01', importKey: 'mono:a' },
+      { id: 'b', type: 'expense', accountId: 'm', amount: 3000, date: '2026-12-02', importKey: 'mono:b' },
+    ];
+    const fixed = fixDoubledInitial(accounts, transactions)!;
+    expect(accountBalance(fixed[0], transactions)).toBe(7000);
+    expect(fixDoubledInitial([{ ...accounts[0], initialBalance: 5000 }], transactions)).toBeNull();
+  });
+
+  it('прибирає рядки таблиці, що повторюють операції Monobank', () => {
+    const accounts: Account[] = [
+      { id: 'm', name: 'ФОП', currency: 'UAH', initialBalance: 0, monoId: 'x' },
+      { id: 'xl', name: 'Таблиця', currency: 'UAH', initialBalance: 0, archived: true },
+    ];
+    const transactions: Transaction[] = [
+      { id: 'mono-1', type: 'income', accountId: 'm', amount: 5000, date: '2026-11-03', importKey: 'mono:1' },
+      { id: 'xl-1', type: 'income', accountId: 'xl', amount: 5000, date: '2026-11-03' },
+      { id: 'xl-2', type: 'income', accountId: 'xl', amount: 5000, date: '2026-11-03' },
+      { id: 'xl-3', type: 'expense', accountId: 'xl', amount: 700, date: '2026-11-04' },
+    ];
+    expect(tableDuplicates(transactions, accounts)).toEqual(['xl-1']);
   });
 });

@@ -11,6 +11,10 @@ export interface Account {
   archived?: boolean;
   /** Id рахунку Monobank, з якого імпортуються операції. */
   monoId?: string;
+  /** Залишок у банку з останнього оновлення Monobank. Якщо є — це і є баланс рахунку. */
+  bankBalance?: Cents;
+  /** Коли отримано bankBalance (мс). */
+  bankBalanceAt?: number;
 }
 
 export type CategoryKind = 'income' | 'expense';

@@ -176,12 +176,55 @@ export function pairMonoTransfers(
   };
 }
 
+/**
+ * Виправлення старої помилки: при першому підключенні початковий залишок рахунку Monobank
+ * ставав рівним залишку в банку ще до завантаження історії, і операції рахувались двічі.
+ * Ознака: залишку з банку ще немає, а початковий залишок дорівнює сумі операцій до копійки.
+ */
+export function fixDoubledInitial(accounts: Account[], transactions: Transaction[]): Account[] | null {
+  let changed = false;
+  const next = accounts.map((a) => {
+    if (!a.monoId || a.bankBalance !== undefined || a.initialBalance === 0) return a;
+    const sum = accountBalance({ ...a, initialBalance: 0 }, transactions);
+    if (sum !== a.initialBalance) return a;
+    changed = true;
+    return { ...a, initialBalance: 0 };
+  });
+  return changed ? next : null;
+}
+
+/**
+ * Рядки з імпортованої таблиці (архівні рахунки), які точно повторюють операцію Monobank:
+ * та сама дата, сума і тип. Повертає їхні id — їх треба прибрати, щоб звіти не рахували двічі.
+ */
+export function tableDuplicates(transactions: Transaction[], accounts: Account[]): string[] {
+  const archived = new Set(accounts.filter((a) => a.archived && !a.monoId).map((a) => a.id));
+  if (archived.size === 0) return [];
+  const key = (t: Transaction) => `${t.date}|${t.amount}|${t.type}`;
+  const mono = new Map<string, number>();
+  for (const t of transactions) {
+    if (!t.importKey?.startsWith('mono:')) continue;
+    mono.set(key(t), (mono.get(key(t)) ?? 0) + 1);
+  }
+  const result: string[] = [];
+  for (const t of transactions) {
+    if (!archived.has(t.accountId) || t.type === 'transfer') continue;
+    const n = mono.get(key(t)) ?? 0;
+    if (n === 0) continue;
+    mono.set(key(t), n - 1);
+    result.push(t.id);
+  }
+  return result;
+}
+
 export interface MonoApply {
   /** Нові або оновлені рахунки (привʼязка до Monobank). */
   accounts?: Account[];
   transactions: Transaction[];
   /** Поточний баланс з банку за id локального рахунку: підганяємо початковий залишок, щоб збігався. */
   balances?: Record<string, number>;
+  /** Коли отримано balances (мс); за замовчуванням — зараз. */
+  balancesAt?: number;
   /** Банки Monobank (цілі заощаджень). */
   goals?: Goal[];
 }
@@ -223,13 +266,21 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
     accounts = accounts.map((a) => {
       const target = action.balances![a.id];
       if (target === undefined) return a;
-      const initialBalance = target - accountBalance({ ...a, initialBalance: 0 }, transactions);
-      if (initialBalance === a.initialBalance) return a;
+      const initialBalance = target - accountBalance({ ...a, initialBalance: 0, bankBalance: undefined }, transactions);
+      if (initialBalance === a.initialBalance && target === a.bankBalance) return a;
       changed = true;
-      return { ...a, initialBalance };
+      return { ...a, initialBalance, bankBalance: target, bankBalanceAt: action.balancesAt ?? Date.now() };
     });
   }
-  if (fresh.length === 0 && paired.removed.length === 0 && !changed) return state;
-  const deleted = paired.removed.length ? [...new Set([...(state.deleted ?? []), ...paired.removed])] : state.deleted;
-  return { ...state, accounts, categories, goals, transactions, ...(deleted ? { deleted } : {}) };
+  const fixed = fixDoubledInitial(accounts, transactions);
+  if (fixed) {
+    accounts = fixed;
+    changed = true;
+  }
+  const dupes = tableDuplicates(transactions, accounts);
+  const removedAll = [...paired.removed, ...dupes];
+  const finalTx = dupes.length ? transactions.filter((t) => !dupes.includes(t.id)) : transactions;
+  if (fresh.length === 0 && removedAll.length === 0 && !changed) return state;
+  const deleted = removedAll.length ? [...new Set([...(state.deleted ?? []), ...removedAll])] : state.deleted;
+  return { ...state, accounts, categories, goals, transactions: finalTx, ...(deleted ? { deleted } : {}) };
 }
