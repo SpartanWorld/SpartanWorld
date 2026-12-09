@@ -1,6 +1,5 @@
 import type { Account, Budget, Category, ExchangeRates, FinanceData, Goal, Recurring, Transaction } from './types';
 
-import { newId } from './finance';
 import { applyRecurring } from './recurring';
 
 export const STORAGE_KEY = 'finance-app:v1';
@@ -63,7 +62,7 @@ export function saveData(data: FinanceData, storage: Storage = localStorage): vo
 }
 
 export type Action =
-  | { type: 'replace'; data: FinanceData }
+  | { type: 'replace'; data: FinanceData; fromSync?: boolean }
   | { type: 'account/upsert'; account: Account }
   | { type: 'account/delete'; id: string }
   | { type: 'category/upsert'; category: Category }
@@ -90,6 +89,12 @@ function upsert<T extends { id: string }>(items: T[], item: T): T[] {
   return copy;
 }
 
+function tomb(state: FinanceData, ...ids: string[]): string[] {
+  const set = new Set(state.deleted ?? []);
+  ids.forEach((id) => set.add(id));
+  return [...set];
+}
+
 export function reducer(state: FinanceData, action: Action): FinanceData {
   switch (action.type) {
     case 'replace':
@@ -100,7 +105,7 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       // Рахунок з транзакціями не видаляємо (UI пропонує архівувати).
       if (state.transactions.some((t) => t.accountId === action.id || t.toAccountId === action.id))
         return state;
-      return { ...state, accounts: state.accounts.filter((a) => a.id !== action.id) };
+      return { ...state, accounts: state.accounts.filter((a) => a.id !== action.id), deleted: tomb(state, action.id) };
     case 'category/upsert':
       return { ...state, categories: upsert(state.categories, action.category) };
     case 'category/delete':
@@ -112,17 +117,29 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
           t.categoryId === action.id ? { ...t, categoryId: undefined } : t,
         ),
         budgets: state.budgets.filter((b) => b.categoryId !== action.id),
+        deleted: tomb(state, action.id),
       };
     case 'transaction/upsert':
       return { ...state, transactions: upsert(state.transactions, action.transaction) };
     case 'transaction/delete':
-      return { ...state, transactions: state.transactions.filter((t) => t.id !== action.id) };
+      return {
+        ...state,
+        transactions: state.transactions.filter((t) => t.id !== action.id),
+        deleted: tomb(state, action.id),
+      };
     case 'budget/set': {
       const others = state.budgets.filter((b) => b.categoryId !== action.budget.categoryId);
-      return { ...state, budgets: [...others, action.budget] };
+      const key = `budget:${action.budget.categoryId}`;
+      const next = { ...state, budgets: [...others, action.budget] };
+      if (state.deleted?.includes(key)) next.deleted = state.deleted.filter((d) => d !== key);
+      return next;
     }
     case 'budget/delete':
-      return { ...state, budgets: state.budgets.filter((b) => b.categoryId !== action.categoryId) };
+      return {
+        ...state,
+        budgets: state.budgets.filter((b) => b.categoryId !== action.categoryId),
+        deleted: tomb(state, `budget:${action.categoryId}`),
+      };
     case 'transactions/import':
       return { ...state, transactions: [...state.transactions, ...action.transactions] };
     case 'rates/set':
@@ -130,9 +147,13 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
     case 'recurring/upsert':
       return { ...state, recurring: upsert(state.recurring ?? [], action.recurring) };
     case 'recurring/delete':
-      return { ...state, recurring: (state.recurring ?? []).filter((r) => r.id !== action.id) };
+      return {
+        ...state,
+        recurring: (state.recurring ?? []).filter((r) => r.id !== action.id),
+        deleted: tomb(state, action.id),
+      };
     case 'recurring/apply': {
-      const { transactions, recurring } = applyRecurring(state.recurring ?? [], action.today, newId);
+      const { transactions, recurring } = applyRecurring(state.recurring ?? [], action.today);
       if (transactions.length === 0) return state;
       return { ...state, recurring, transactions: [...state.transactions, ...transactions] };
     }
@@ -147,7 +168,7 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
     case 'goal/upsert':
       return { ...state, goals: upsert(state.goals ?? [], action.goal) };
     case 'goal/delete':
-      return { ...state, goals: (state.goals ?? []).filter((g) => g.id !== action.id) };
+      return { ...state, goals: (state.goals ?? []).filter((g) => g.id !== action.id), deleted: tomb(state, action.id) };
     case 'goal/contribute':
       return {
         ...state,

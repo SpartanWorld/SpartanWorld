@@ -1,12 +1,14 @@
 import { ChevronDown, ChevronRight, CircleCheck, Download, FileText, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { InstallCard } from '../components/InstallCard';
+import { SyncCard } from '../components/SyncCard';
 import { PageHeader } from '../components/ui';
 import { buildImport, parseCsv } from '../lib/csvImport';
 import { useFinance } from '../lib/context';
 import { newId, todayISO } from '../lib/finance';
 import { fetchNbuRates } from '../lib/rates';
 import { createInitialData, isFinanceData } from '../lib/store';
+import { markForceSync } from '../lib/sync/useSync';
 
 /** 1 транзакція, 2 транзакції, 5 транзакцій */
 export function txCount(n: number) {
@@ -227,6 +229,7 @@ function BackupSection() {
       const parsed: unknown = JSON.parse(await file.text());
       if (!isFinanceData(parsed)) throw new Error('bad format');
       if (confirm('Замінити всі поточні дані даними з файлу?')) {
+        markForceSync();
         dispatch({ type: 'replace', data: parsed });
         setMessage('Дані відновлено.');
       }
@@ -239,7 +242,7 @@ function BackupSection() {
     <section className="card panel">
       <h2>Резервна копія</h2>
       <p className="muted small">
-        Дані зберігаються лише в цьому браузері. Рахунків: {data.accounts.length}, категорій: {data.categories.length},
+        Файл-копія всіх даних на випадок, якщо захочете зберегти їх окремо. Рахунків: {data.accounts.length}, категорій: {data.categories.length},
         транзакцій: {data.transactions.length}.
       </p>
       <button className="btn outline wide" onClick={exportJson}>
@@ -263,6 +266,7 @@ function BackupSection() {
         className="btn text danger"
         onClick={() => {
           if (confirm('Видалити ВСІ дані? Цю дію не можна скасувати.')) {
+            markForceSync();
             dispatch({ type: 'replace', data: createInitialData() });
             setMessage('Дані скинуто.');
           }
@@ -279,6 +283,7 @@ export function SettingsPage() {
   return (
     <div className="stack">
       <PageHeader title="Дані" />
+      <SyncCard />
       <ImportSection />
       <RatesSection />
       <BackupSection />

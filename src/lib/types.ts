@@ -99,4 +99,6 @@ export interface FinanceData {
   goals?: Goal[];
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
+  /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */
+  deleted?: string[];
 }

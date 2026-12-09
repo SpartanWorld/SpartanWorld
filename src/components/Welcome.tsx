@@ -3,17 +3,18 @@ import { useState, type FormEvent } from 'react';
 import { useFinance } from '../lib/context';
 import { createDemoData } from '../lib/demo';
 import { parseAmount } from '../lib/finance';
+import { GoogleButton } from './SyncCard';
 
 const FEATURES = [
   { icon: Upload, text: 'Імпорт виписки Monobank з автокатегоріями' },
   { icon: ChartPie, text: 'Бюджети, цілі та звіт за місяць' },
   { icon: Repeat, text: 'Регулярні платежі записуються самі' },
-  { icon: WifiOff, text: 'Дані лише на вашому пристрої, працює офлайн' },
+  { icon: WifiOff, text: 'Працює офлайн, синхронізація між пристроями' },
 ];
 
 /** Привітальний екран першого запуску. */
 export function Welcome() {
-  const { data, dispatch } = useFinance();
+  const { data, dispatch, sync } = useFinance();
   const accounts = data.accounts.filter((a) => !a.archived);
   const [values, setValues] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
@@ -45,6 +46,15 @@ export function Welcome() {
             </li>
           ))}
         </ul>
+
+        {sync.configured && (
+          <div className="welcome-card">
+            <h2>Вже користуєтесь dh.?</h2>
+            <p className="small">Увійдіть тим самим акаунтом, і ваші дані завантажаться з хмари.</p>
+            <GoogleButton className="btn wide light google" />
+            {sync.error && <p className="error">{sync.error}</p>}
+          </div>
+        )}
 
         <form className="welcome-card" onSubmit={start}>
           <h2>Скільки грошей у вас зараз?</h2>
