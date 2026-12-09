@@ -350,3 +350,49 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
 .square-btn svg { width: 20px; height: 20px; }
 .filters .btn.text { margin-top: 8px; }
 .filter-total { margin: -4px 4px 0; }
+
+/* Сповіщення */
+.bell { position: relative; }
+.badge.calm { background: var(--primary); color: var(--on-primary); }
+.notice-pop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40; width: min(360px, calc(100vw - 24px)); max-height: 70vh; overflow: auto;
+  padding: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+.notice-pop h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.notice-pop ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.notice { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 10px; border-radius: 12px; text-align: left; background: var(--surface-2); }
+.notice:hover { filter: brightness(0.97); }
+.notice svg { width: 20px; height: 20px; margin-top: 1px; }
+.notice > span { display: flex; flex-direction: column; gap: 2px; }
+.notice.danger { background: var(--red-soft); }
+.notice.danger svg { color: var(--red); }
+.notice.warn svg { color: #c08a1e; }
+.notice.info svg { color: var(--green); }
+
+/* Порівняння з минулим місяцем */
+.compare-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.delta { font-weight: 800; font-variant-numeric: tabular-nums; }
+.delta.up { color: var(--red); }
+.delta.down { color: var(--green); }
+
+/* Привітальний екран */
+.welcome { min-height: 100vh; background: #17301f; color: #eef3ec; display: flex; justify-content: center; padding: 32px 20px 48px; }
+.welcome-inner { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 18px; }
+.logo.light { background: #e8efe2; color: #1f3d2b; }
+.welcome h1 { font-size: 2.4rem; font-weight: 800; letter-spacing: -1px; margin: 8px 0 0; }
+.welcome-lead { margin: 0; color: #b9c7bc; font-size: 1.1rem; }
+.welcome-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.welcome-features li { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.welcome-features svg { width: 22px; height: 22px; color: #8fd3a0; }
+.welcome-card { background: #1e3a29; border: 1px solid #2c4b38; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.welcome-card h2 { margin: 0; font-size: 1.2rem; }
+.welcome-card p { margin: 0; color: #a3b2a6; }
+.welcome-card label { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.welcome-card label span { flex: 1; }
+.welcome-card input { width: 150px; background: #17301f; color: #eef3ec; border-color: #2c4b38; text-align: right; }
+.btn.light { background: #e8efe2; color: #1f3d2b; padding: 14px; font-size: 1.05rem; }
+.btn.text.light-text { color: #b9c7bc; align-self: center; text-decoration: underline; }
+@media (max-width: 520px) {
+  .notice-pop { position: fixed; left: 12px; right: 12px; top: 72px; width: auto; }
+}
+.compare-note { margin: -8px 0 8px; }

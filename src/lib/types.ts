@@ -97,4 +97,6 @@ export interface FinanceData {
   rates?: ExchangeRates;
   recurring?: Recurring[];
   goals?: Goal[];
+  /** Користувач пройшов привітальний екран. */
+  onboarded?: boolean;
 }

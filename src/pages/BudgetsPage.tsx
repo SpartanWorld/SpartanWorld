@@ -62,7 +62,7 @@ export function BudgetCard({
 }
 
 export function BudgetsPage(props: PageProps) {
-  const [view, setView] = useState<'budgets' | 'goals'>('budgets');
+  const [view, setView] = useState<'budgets' | 'goals'>(props.initialView === 'goals' ? 'goals' : 'budgets');
   return (
     <div className="stack">
       <PageHeader title={view === 'budgets' ? 'Бюджети' : 'Цілі'}>

@@ -78,7 +78,7 @@ function dayLabel(date: string) {
 }
 
 export function TransactionsPage(props: PageProps) {
-  const [view, setView] = useState<'history' | 'recurring'>('history');
+  const [view, setView] = useState<'history' | 'recurring'>(props.initialView === 'recurring' ? 'recurring' : 'history');
   return (
     <div className="stack">
       <PageHeader title={view === 'history' ? 'Транзакції' : 'Регулярні платежі'}>

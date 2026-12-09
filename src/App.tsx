@@ -1,6 +1,5 @@
 import {
   ArrowUpDown,
-  Bell,
   ChartNoAxesColumn,
   ChartPie,
   House,
@@ -12,7 +11,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useFinance } from './lib/context';
-import { budgetProgress, monthOf, todayISO } from './lib/finance';
+import { NotificationBell } from './components/NotificationBell';
+import { Welcome } from './components/Welcome';
+import { monthOf, todayISO } from './lib/finance';
 import { AccountsPage } from './pages/AccountsPage';
 import { BudgetsPage } from './pages/BudgetsPage';
 import { CategoriesPage } from './pages/CategoriesPage';
@@ -37,13 +38,17 @@ export function App() {
   const { data } = useFinance();
   const [tab, setTab] = useState<TabId>('overview');
   const [month, setMonth] = useState(() => monthOf(todayISO()));
-  const overBudget = budgetProgress(data, monthOf(todayISO())).filter((b) => b.ratio > 1).length;
+  // Підвкладка (напр. «Цілі» на сторінці бюджетів) і лічильник для перемонтування сторінки при переході зі сповіщення.
+  const [sub, setSub] = useState<{ view?: string; n: number }>({ n: 0 });
 
-  const go = (t: TabId) => {
+  const go = (t: TabId, view?: string) => {
     setTab(t);
+    setSub((s) => ({ view, n: s.n + 1 }));
     window.scrollTo({ top: 0 });
   };
-  const pageProps = { month, onMonthChange: setMonth, onNavigate: go };
+  const pageProps = { month, onMonthChange: setMonth, onNavigate: go, initialView: sub.view };
+
+  if (!data.onboarded && data.transactions.length === 0) return <Welcome />;
 
   return (
     <div className="app">
@@ -60,15 +65,11 @@ export function App() {
           ))}
         </nav>
         <div className="topbar-actions">
-          <button
-            className="icon-btn"
-            aria-label={overBudget ? `Перевищено бюджетів: ${overBudget}` : 'Сповіщення'}
-            title={overBudget ? `Перевищено бюджетів цього місяця: ${overBudget}` : 'Нових сповіщень немає'}
-            onClick={() => go('budgets')}
-          >
-            <Bell aria-hidden />
-            {overBudget > 0 && <span className="badge">{overBudget}</span>}
-          </button>
+          <NotificationBell
+            onOpen={(target) =>
+              target === 'goals' ? go('budgets', 'goals') : go(target, target === 'transactions' ? 'recurring' : undefined)
+            }
+          />
           <button className="icon-btn" aria-label="Мої дані" title="Мої дані" onClick={() => go('settings')}>
             <User aria-hidden />
           </button>
@@ -78,9 +79,9 @@ export function App() {
       <main className="content">
         {tab === 'overview' && <OverviewPage {...pageProps} />}
         {tab === 'accounts' && <AccountsPage />}
-        {tab === 'transactions' && <TransactionsPage {...pageProps} />}
+        {tab === 'transactions' && <TransactionsPage key={sub.n} {...pageProps} />}
         {tab === 'categories' && <CategoriesPage />}
-        {tab === 'budgets' && <BudgetsPage {...pageProps} />}
+        {tab === 'budgets' && <BudgetsPage key={sub.n} {...pageProps} />}
         {tab === 'report' && <ReportPage {...pageProps} />}
         {tab === 'settings' && <SettingsPage />}
       </main>
@@ -100,5 +101,6 @@ export function App() {
 export interface PageProps {
   month: string;
   onMonthChange: (m: string) => void;
-  onNavigate: (t: TabId) => void;
+  onNavigate: (t: TabId, view?: string) => void;
+  initialView?: string;
 }

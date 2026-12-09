@@ -79,7 +79,8 @@ export type Action =
   | { type: 'recurring/apply'; today: string }
   | { type: 'goal/upsert'; goal: Goal }
   | { type: 'goal/delete'; id: string }
-  | { type: 'goal/contribute'; id: string; amount: number };
+  | { type: 'goal/contribute'; id: string; amount: number }
+  | { type: 'onboarding/finish'; balances?: Record<string, number> };
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] {
   const i = items.findIndex((x) => x.id === item.id);
@@ -135,6 +136,14 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       if (transactions.length === 0) return state;
       return { ...state, recurring, transactions: [...state.transactions, ...transactions] };
     }
+    case 'onboarding/finish':
+      return {
+        ...state,
+        onboarded: true,
+        accounts: state.accounts.map((a) =>
+          action.balances?.[a.id] !== undefined ? { ...a, initialBalance: action.balances[a.id] } : a,
+        ),
+      };
     case 'goal/upsert':
       return { ...state, goals: upsert(state.goals ?? [], action.goal) };
     case 'goal/delete':

@@ -4,8 +4,12 @@ import { MonthPicker } from '../components/MonthPicker';
 import { TrendChart } from '../components/TrendChart';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
-import { expensesByCategory, expenseStructure, formatMoney, monthlyTrend, monthSummary } from '../lib/finance';
+import { todayISO, expensesByCategory, expenseStructure, formatMoney, monthlyTrend, monthSummary } from '../lib/finance';
 import { CategoryIcon } from '../lib/icons';
+import { compareWithPrevious } from '../lib/notifications';
+
+/** «Порівняно з листопадом» */
+const MONTH_INSTRUMENTAL = ['січнем', 'лютим', 'березнем', 'квітнем', 'травнем', 'червнем', 'липнем', 'серпнем', 'вереснем', 'жовтнем', 'листопадом', 'груднем'];
 
 export function ReportPage({ month, onMonthChange }: PageProps) {
   const { data } = useFinance();
@@ -15,6 +19,9 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
   const structure = expenseStructure(data, month, 3);
   const all = expensesByCategory(data, month);
   const trend = monthlyTrend(data, month, 6);
+  const cmp = compareWithPrevious(data, month, todayISO());
+  const totalDiff = cmp.current - cmp.previous;
+  const prevName = MONTH_INSTRUMENTAL[Number(cmp.prevMonth.slice(5, 7)) - 1];
 
   return (
     <div className="stack">
@@ -34,6 +41,37 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
           <Empty>Витрат у гривні за цей місяць немає.</Empty>
         )}
       </section>
+
+      {cmp.previous > 0 && cmp.current > 0 && (
+        <section className="card">
+          <h2>Порівняно з {prevName}</h2>
+          {cmp.uptoDay !== null && <p className="muted small compare-note">За 1–{cmp.uptoDay} число обох місяців.</p>}
+          <div className="compare-head">
+            <span className={totalDiff > 0 ? 'delta up' : 'delta down'}>
+              {totalDiff > 0 ? '+' : '−'}
+              {Math.abs(Math.round((totalDiff / cmp.previous) * 100))} %
+            </span>
+            <span className="muted">
+              витрат: {formatMoney(cmp.current)} проти {formatMoney(cmp.previous)}
+            </span>
+          </div>
+          <ul className="rows">
+            {cmp.changes.slice(0, 4).map((c) => (
+              <li key={c.categoryId ?? 'none'}>
+                <CategoryIcon category={data.categories.find((x) => x.id === c.categoryId)} size="sm" />
+                <span className="grow">{c.name}</span>
+                <span className="muted small">
+                  {formatMoney(c.previous)} → {formatMoney(c.current)}
+                </span>
+                <strong className={c.diff > 0 ? 'delta up' : 'delta down'}>
+                  {c.diff > 0 ? '+' : ''}
+                  {formatMoney(c.diff)}
+                </strong>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {all.length > 0 && (
         <section className="card">
