@@ -9,6 +9,8 @@ export interface Account {
   currency: CurrencyCode;
   initialBalance: Cents;
   archived?: boolean;
+  /** Id рахунку Monobank, з якого імпортуються операції. */
+  monoId?: string;
 }
 
 export type CategoryKind = 'income' | 'expense';

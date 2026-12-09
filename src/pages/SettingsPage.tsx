@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, CircleCheck, Download, FileText, RotateCcw, Sparkles, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { InstallCard } from '../components/InstallCard';
+import { MonoCard } from '../components/MonoCard';
 import { SyncCard } from '../components/SyncCard';
 import { PageHeader } from '../components/ui';
 import { buildImport, parseCsv } from '../lib/csvImport';
@@ -55,8 +56,10 @@ function ImportSection() {
   return (
     <section className="card panel">
       <button className="list-row" onClick={() => setShowHelp(!showHelp)} aria-expanded={showHelp}>
-        <span className="mono-badge">mono</span>
-        <span className="grow">Імпорт Monobank</span>
+        <span className="row-icon">
+          <FileText aria-hidden />
+        </span>
+        <span className="grow">Імпорт CSV-виписки</span>
         {showHelp ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
       </button>
       {showHelp && (
@@ -284,6 +287,7 @@ export function SettingsPage() {
     <div className="stack">
       <PageHeader title="Дані" />
       <SyncCard />
+      <MonoCard />
       <ImportSection />
       <RatesSection />
       <BackupSection />

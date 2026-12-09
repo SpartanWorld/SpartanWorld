@@ -1,7 +1,7 @@
 import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react';
 import { useFinance } from '../lib/context';
 
-function ago(ts?: number) {
+export function ago(ts?: number) {
   if (!ts) return '';
   const s = Math.round((Date.now() - ts) / 1000);
   if (s < 60) return 'щойно';
