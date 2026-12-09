@@ -108,6 +108,15 @@ export interface PlanItem {
   done?: boolean;
 }
 
+/** Налаштування ФОП-спрощенця. */
+export interface TaxSettings {
+  group: 1 | 2 | 3;
+  /** Ставка єдиного податку для 3 групи: 5 % (без ПДВ) або 3 % (з ПДВ). */
+  rate3: 0.05 | 0.03;
+  /** Рахунки, доходи на які — доходи ФОП. Якщо не задано — рахунки з «ФОП» у назві. */
+  accountIds?: string[];
+}
+
 export interface FinanceData {
   version: 1;
   accounts: Account[];
@@ -118,6 +127,8 @@ export interface FinanceData {
   recurring?: Recurring[];
   goals?: Goal[];
   plan?: PlanItem[];
+  /** Налаштування податків ФОП. */
+  tax?: TaxSettings;
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
   /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */

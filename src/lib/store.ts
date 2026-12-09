@@ -1,4 +1,4 @@
-import type { Account, Budget, Category, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, Transaction } from './types';
+import type { Account, Budget, Category, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
 import { applyMono, type MonoApply } from './monobank/importer';
@@ -78,6 +78,8 @@ export type Action =
   | { type: 'data/merge'; file: MergeFile }
   | { type: 'plan/upsert'; items: PlanItem[] }
   | { type: 'plan/delete'; id: string }
+  | { type: 'tax/set'; tax: TaxSettings }
+  | { type: 'category/ensure'; category: Category }
   | { type: 'rates/set'; rates: ExchangeRates }
   | { type: 'recurring/upsert'; recurring: Recurring }
   | { type: 'recurring/delete'; id: string }
@@ -148,6 +150,12 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       };
     case 'transactions/import':
       return { ...state, transactions: [...state.transactions, ...action.transactions] };
+    case 'tax/set':
+      return { ...state, tax: action.tax };
+    case 'category/ensure':
+      return state.categories.some((c) => c.id === action.category.id)
+        ? state
+        : { ...state, categories: [...state.categories, action.category] };
     case 'plan/upsert': {
       let plan = state.plan ?? [];
       for (const item of action.items) plan = upsert(plan, item);
