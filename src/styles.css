@@ -574,3 +574,15 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .tag-chips .chip { padding: 5px 10px; font-size: 0.82rem; }
 .form label.check.remember { flex-direction: row; align-items: flex-start; gap: 10px; color: var(--text); }
 .form label.check.remember input { width: 18px; height: 18px; flex: none; margin: 1px 0 0; }
+
+/* Борги */
+.debt-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.debt-summary .card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
+.debt-summary strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.debt-add { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.debt-add .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.debt-card { padding: 12px 14px; display: grid; gap: 8px; }
+.debt-card.done { opacity: 0.6; }
+.debt-card.overdue { border-color: var(--red); }
+.cat-icon.debt-lent { background: color-mix(in srgb, var(--green) 15%, transparent); color: var(--green); }
+.cat-icon.debt-borrowed { background: color-mix(in srgb, var(--red) 12%, transparent); color: var(--red); }

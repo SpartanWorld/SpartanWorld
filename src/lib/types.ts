@@ -160,6 +160,28 @@ export interface AssetValue {
   invested?: Cents;
 }
 
+/** Борг: `lent` — я позичив (мені винні), `borrowed` — я позичив у когось (я винен). */
+export interface Debt {
+  id: string;
+  direction: 'lent' | 'borrowed';
+  person: string;
+  currency: CurrencyCode;
+  amount: Cents;
+  date: string;
+  due?: string;
+  note?: string;
+  closed?: boolean;
+}
+
+/** Повернення (часткове) боргу. */
+export interface DebtPayment {
+  id: string;
+  debtId: string;
+  date: string;
+  amount: Cents;
+  note?: string;
+}
+
 /** Налаштування ФОП-спрощенця. */
 export interface TaxSettings {
   group: 1 | 2 | 3;
@@ -188,6 +210,9 @@ export interface FinanceData {
   /** Капітал. */
   assets?: Asset[];
   assetValues?: AssetValue[];
+  /** Борги і позики. */
+  debts?: Debt[];
+  debtPayments?: DebtPayment[];
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
   /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */
