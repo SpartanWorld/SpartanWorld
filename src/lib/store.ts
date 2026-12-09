@@ -1,4 +1,4 @@
-import type { Account, Asset, AssetValue, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
+import type { Account, Asset, AssetValue, Debt, DebtPayment, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
 import { applyMono, type MonoApply } from './monobank/importer';
@@ -87,6 +87,10 @@ export type Action =
   | { type: 'asset/delete'; id: string }
   | { type: 'assetValue/upsert'; value: AssetValue }
   | { type: 'assetValue/delete'; id: string }
+  | { type: 'debt/upsert'; debt: Debt }
+  | { type: 'debt/delete'; id: string }
+  | { type: 'debtPayment/upsert'; payment: DebtPayment }
+  | { type: 'debtPayment/delete'; id: string }
   | { type: 'client/upsert'; alias: ClientAlias }
   | { type: 'client/delete'; id: string }
   | { type: 'category/ensure'; category: Category }
@@ -185,6 +189,25 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       return {
         ...state,
         assetValues: (state.assetValues ?? []).filter((v) => v.id !== action.id),
+        deleted: [...new Set([...(state.deleted ?? []), action.id])],
+      };
+    case 'debt/upsert':
+      return { ...state, debts: upsert(state.debts ?? [], action.debt) };
+    case 'debt/delete': {
+      const pays = (state.debtPayments ?? []).filter((p) => p.debtId === action.id).map((p) => p.id);
+      return {
+        ...state,
+        debts: (state.debts ?? []).filter((d) => d.id !== action.id),
+        debtPayments: (state.debtPayments ?? []).filter((p) => p.debtId !== action.id),
+        deleted: [...new Set([...(state.deleted ?? []), action.id, ...pays])],
+      };
+    }
+    case 'debtPayment/upsert':
+      return { ...state, debtPayments: upsert(state.debtPayments ?? [], action.payment) };
+    case 'debtPayment/delete':
+      return {
+        ...state,
+        debtPayments: (state.debtPayments ?? []).filter((p) => p.id !== action.id),
         deleted: [...new Set([...(state.deleted ?? []), action.id])],
       };
     case 'client/upsert':

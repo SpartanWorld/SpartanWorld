@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import type { PageProps } from '../App';
 import { capitalTotal } from '../lib/capital';
+import { debtTotals } from '../lib/debts';
 import { ForecastCard } from '../components/ForecastCard';
 import { MonthPicker } from '../components/MonthPicker';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
@@ -19,6 +20,7 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
   const { data } = useFinance();
   const totals = totalsByCurrency(data.accounts, data.transactions);
   const capital = capitalTotal(data, todayISO());
+  const debts = debtTotals(data, todayISO());
   const multiCurrency = Object.keys(totals).length > 1;
   const totalUAH = totalInUAH(data.accounts, data.transactions, data.rates);
   const uah = monthSummary(data, month).find((s) => s.currency === 'UAH') ?? {
@@ -64,9 +66,16 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
               : 'Лише гривневі рахунки: курси валют ще не завантажені.'}
           </p>
         )}
-        {capital > 0 && (
+        {(capital > 0 || debts.lent > 0 || debts.borrowed > 0) && (
           <p className="hero-note">
-            + капітал {formatMoney(Math.round(capital / 100) * 100)} = статки {formatMoney(Math.round(((totalUAH ?? totals.UAH ?? 0) + capital) / 100) * 100)}
+            {[
+              capital > 0 && `+ капітал ${formatMoney(Math.round(capital / 100) * 100)}`,
+              debts.lent > 0 && `+ мені винні ${formatMoney(Math.round(debts.lent / 100) * 100)}`,
+              debts.borrowed > 0 && `− я винен ${formatMoney(Math.round(debts.borrowed / 100) * 100)}`,
+            ]
+              .filter(Boolean)
+              .join(' ')}{' '}
+            = статки {formatMoney(Math.round(((totalUAH ?? totals.UAH ?? 0) + capital + debts.lent - debts.borrowed) / 100) * 100)}
           </p>
         )}
         <button className="hero-toggle" onClick={toggleAccounts} aria-expanded={showAccounts}>
