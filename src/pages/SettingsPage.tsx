@@ -9,6 +9,7 @@ import { useFinance } from '../lib/context';
 import { newId, todayISO } from '../lib/finance';
 import { fetchNbuRates } from '../lib/rates';
 import { createInitialData, isFinanceData } from '../lib/store';
+import { isMergeFile } from '../lib/mergeImport';
 import { markForceSync } from '../lib/sync/useSync';
 
 /** 1 транзакція, 2 транзакції, 5 транзакцій */
@@ -230,6 +231,14 @@ function BackupSection() {
   async function importJson(file: File) {
     try {
       const parsed: unknown = JSON.parse(await file.text());
+      if (isMergeFile(parsed)) {
+        const n = parsed.transactions?.length ?? 0;
+        if (confirm(`Додати ${txCount(n)} з «${parsed.source ?? file.name}» до ваших даних? Нічого не буде замінено.`)) {
+          dispatch({ type: 'data/merge', file: parsed });
+          setMessage(`Готово: дані з «${parsed.source ?? file.name}» додано.`);
+        }
+        return;
+      }
       if (!isFinanceData(parsed)) throw new Error('bad format');
       if (confirm('Замінити всі поточні дані даними з файлу?')) {
         markForceSync();
@@ -252,7 +261,7 @@ function BackupSection() {
         <Download aria-hidden /> Експорт JSON
       </button>
       <button className="btn outline wide" onClick={() => fileRef.current?.click()}>
-        <Upload aria-hidden /> Відновити
+        <Upload aria-hidden /> Відновити або додати з файлу
       </button>
       <input
         ref={fileRef}

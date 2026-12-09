@@ -5,6 +5,7 @@ import { syncConfigured } from './config';
 import { syncOnce, type RemoteStore, type SyncMeta } from './engine';
 import { mergeData } from './merge';
 import { newId } from '../finance';
+import { isAllowedEmail } from './access';
 
 const META_KEY = 'finance-app:sync';
 
@@ -32,6 +33,8 @@ export type SyncStatus = 'off' | 'signing-in' | 'syncing' | 'ok' | 'offline' | '
 
 export interface SyncState {
   configured: boolean;
+  /** Firebase вже повідомив, чи є вхід (до цього не показуємо ні застосунок, ні екран входу). */
+  ready: boolean;
   user: { email: string | null; name: string | null } | null;
   status: SyncStatus;
   lastSyncedAt?: number;
@@ -64,6 +67,7 @@ export function useSync(data: FinanceData, dispatch: (a: Action) => void): SyncS
   const [status, setStatus] = useState<SyncStatus>('off');
   const [lastSyncedAt, setLastSyncedAt] = useState<number | undefined>(() => readMeta().lastSyncedAt);
   const [error, setError] = useState<string>();
+  const [ready, setReady] = useState(!configured);
 
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -138,7 +142,18 @@ export function useSync(data: FinanceData, dispatch: (a: Action) => void): SyncS
   const attach = useCallback(async () => {
     const fb = await loadFirebase();
     if (attached.current) return attached.current;
-    const unsub = fb.watchUser((u) => {
+    const unsub = fb.watchUser(async (u) => {
+      if (u && !(await isAllowedEmail(u.email, u.verified))) {
+        // Чужий акаунт: одразу виходимо. Дані в хмарі він і так не прочитає (правила Firestore).
+        await fb.signOutUser();
+        setError(`Акаунт ${u.email ?? ''} не має доступу до цього застосунку.`);
+        remoteRef.current = null;
+        setUser(null);
+        setStatus('off');
+        setReady(true);
+        return;
+      }
+      setReady(true);
       if (u) {
         const meta = readMeta();
         // Інший акаунт на цьому пристрої — починаємо «з нуля» відносно хмари.
@@ -151,7 +166,7 @@ export function useSync(data: FinanceData, dispatch: (a: Action) => void): SyncS
       } else {
         remoteRef.current = null;
         setUser(null);
-        setStatus('off');
+        setStatus((st) => (st === 'signing-in' ? st : 'off'));
       }
     });
     attached.current = () => {
@@ -162,7 +177,7 @@ export function useSync(data: FinanceData, dispatch: (a: Action) => void): SyncS
   }, [run]);
 
   useEffect(() => {
-    if (!configured || !readMeta().uid) return;
+    if (!configured) return;
     let unsub: (() => void) | undefined;
     let cancelled = false;
     attach().then((u) => (cancelled ? u() : (unsub = u)));
@@ -210,5 +225,5 @@ export function useSync(data: FinanceData, dispatch: (a: Action) => void): SyncS
     setStatus('off');
   }, []);
 
-  return { configured, user, status, lastSyncedAt, error, signIn, signOut, syncNow: () => void run() };
+  return { configured, ready, user, status, lastSyncedAt, error, signIn, signOut, syncNow: () => void run() };
 }
