@@ -1,6 +1,7 @@
 import { Plus, Split, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { merchantOf } from '../lib/rules';
+import { allTags, parseTags } from '../lib/tags';
 import { useFinance } from '../lib/context';
 import { centsToInput, newId, parseAmount, todayISO } from '../lib/finance';
 import type { Transaction, TransactionType } from '../lib/types';
@@ -33,6 +34,11 @@ export function TransactionForm({ initial, onDone }: Props) {
   const [date, setDate] = useState(initial?.date ?? todayISO());
   const [note, setNote] = useState(initial?.note ?? '');
   const [client, setClient] = useState(initial?.client ?? '');
+  const [tags, setTags] = useState((initial?.tags ?? []).join(', '));
+  const known = allTags(data).slice(0, 8);
+  const current = parseTags(tags);
+  const toggleTag = (tag: string) =>
+    setTags((current.includes(tag) ? current.filter((x) => x !== tag) : [...current, tag]).join(', '));
   const [error, setError] = useState('');
   const [splits, setSplits] = useState<Array<{ categoryId: string; amount: string; note: string }>>(
     initial?.splits?.map((p) => ({ categoryId: p.categoryId ?? '', amount: centsToInput(p.amount), note: p.note ?? '' })) ?? [],
@@ -66,6 +72,7 @@ export function TransactionForm({ initial, onDone }: Props) {
     const tx: Transaction = { id: initial?.id ?? newId(), type, amount: cents, accountId, date };
     if (note.trim()) tx.note = note.trim();
     if (type === 'income' && client.trim()) tx.client = client.trim();
+    if (current.length) tx.tags = current;
     if (type === 'transfer') {
       if (!toAccountId || toAccountId === accountId)
         return setError('Оберіть інший рахунок для переказу.');
@@ -187,6 +194,19 @@ export function TransactionForm({ initial, onDone }: Props) {
           Нотатка
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="необовʼязково" />
         </label>
+        <label className="wide">
+          Теги
+          <input value={tags} onChange={(e) => setTags(e.target.value)} placeholder="напр. відпустка, ремонт" />
+        </label>
+        {known.length > 0 && (
+          <div className="wide chip-wrap tag-chips">
+            {known.map((tag) => (
+              <button type="button" key={tag} className={current.includes(tag) ? 'chip on' : 'chip'} onClick={() => toggleTag(tag)}>
+                #{tag}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {type !== 'transfer' &&
         (splits.length === 0 ? (

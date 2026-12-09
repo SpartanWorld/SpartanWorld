@@ -2,6 +2,7 @@ import { Check, SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { PageProps } from '../App';
 import { ClientsCard } from '../components/ClientsCard';
+import { TagsCard } from '../components/TagsCard';
 import { Donut } from '../components/Donut';
 import { MonthPicker } from '../components/MonthPicker';
 import { TrendChart } from '../components/TrendChart';
@@ -222,6 +223,7 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
       )}
 
       <ClientsCard period={period} />
+      <TagsCard period={period} />
 
       <section className="card">
         <h2>{typeof period === 'string' ? 'Динаміка за 6 місяців' : 'Динаміка по місяцях'}</h2>

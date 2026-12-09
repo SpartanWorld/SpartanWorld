@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { PageProps } from '../App';
 import { MonthPicker } from '../components/MonthPicker';
 import { TransactionForm } from '../components/TransactionForm';
+import { allTags } from '../lib/tags';
 import { RecurringView } from '../components/RecurringView';
 import { SubscriptionsCard } from '../components/SubscriptionsCard';
 import { Empty, PageHeader, PrimaryAction, Tabs } from '../components/ui';
@@ -35,7 +36,7 @@ export function TransactionRow({
   const sub =
     t.type === 'transfer'
       ? `${account?.name ?? '?'} → ${to?.name ?? '?'}`
-      : [t.note, account?.name].filter(Boolean).join(' · ');
+      : [t.tags?.map((x) => `#${x}`).join(' '), t.note, account?.name].filter(Boolean).join(' · ');
   const amount = t.type === 'expense' ? -t.amount : t.amount;
 
   return (
@@ -116,7 +117,8 @@ function HistoryView({ month }: { month: string }) {
   const [query, setQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [filter, setFilter] = useState<TxFilter>(EMPTY_FILTER);
-  const activeFilters = [filter.type, filter.accountId, filter.categoryId].filter(Boolean).length;
+  const activeFilters = [filter.type, filter.accountId, filter.categoryId, filter.tag].filter(Boolean).length;
+  const tagList = allTags(data);
 
   const accountById = new Map(data.accounts.map((a) => [a.id, a]));
   const categoryById = new Map(data.categories.map((c) => [c.id, c]));
@@ -126,7 +128,7 @@ function HistoryView({ month }: { month: string }) {
     if (monthOf(t.date) !== month) return false;
     if (!matchesFilter(t, filter)) return false;
     if (!q) return true;
-    return [t.note, t.categoryId && categoryById.get(t.categoryId)?.name, accountById.get(t.accountId)?.name]
+    return [t.note, t.categoryId && categoryById.get(t.categoryId)?.name, accountById.get(t.accountId)?.name, ...(t.tags ?? []).map((x) => `#${x}`)]
       .filter(Boolean)
       .join(' ')
       .toLowerCase()
@@ -225,6 +227,19 @@ function HistoryView({ month }: { month: string }) {
                 ))}
               </select>
             </label>
+            {tagList.length > 0 && (
+              <label>
+                Тег
+                <select value={filter.tag ?? ''} onChange={(e) => setFilter({ ...filter, tag: e.target.value })}>
+                  <option value="">Усі</option>
+                  {tagList.map((tag) => (
+                    <option key={tag} value={tag}>
+                      #{tag}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
           {activeFilters > 0 && (
             <button className="btn text" onClick={() => setFilter(EMPTY_FILTER)}>
