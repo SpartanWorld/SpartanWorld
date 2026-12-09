@@ -5,6 +5,7 @@ import type { PageProps } from '../App';
 import { MonthPicker } from '../components/MonthPicker';
 import { TransactionForm } from '../components/TransactionForm';
 import { RecurringView } from '../components/RecurringView';
+import { SubscriptionsCard } from '../components/SubscriptionsCard';
 import { Empty, PageHeader, PrimaryAction, Tabs } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { formatMoney, monthOf, sortTransactions } from '../lib/finance';
@@ -92,7 +93,14 @@ export function TransactionsPage(props: PageProps) {
           ['recurring', 'Регулярні'],
         ]}
       />
-      {view === 'history' ? <HistoryView month={props.month} /> : <RecurringView />}
+      {view === 'history' ? (
+        <HistoryView month={props.month} />
+      ) : (
+        <>
+          <SubscriptionsCard />
+          <RecurringView />
+        </>
+      )}
     </div>
   );
 }
