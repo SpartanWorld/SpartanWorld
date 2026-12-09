@@ -1,8 +1,8 @@
 import { Check, ChevronDown, ChevronRight, Copy, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useFinance } from '../lib/context';
-import { centsToInput, formatMonth, newId, parseAmount, shiftMonth } from '../lib/finance';
-import { copyPlan, planTable, type PlanRow } from '../lib/plan';
+import { centsToInput, formatMonth, newId, parseAmount } from '../lib/finance';
+import { copyPlanFrom, defaultCopySource, planMonths, planTable, type PlanRow } from '../lib/plan';
 import type { PlanItem } from '../lib/types';
 import { Empty } from './ui';
 
@@ -34,7 +34,11 @@ export function PlanView({ month }: { month: string }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
-  const prevItems = copyPlan(data, month, newId);
+  const sources = planMonths(data).filter((m) => m !== month);
+  const [source, setSource] = useState<string | undefined>(undefined);
+  const from = source && sources.includes(source) ? source : defaultCopySource(data, month);
+  const toCopy = from ? copyPlanFrom(data, from, month, newId) : [];
+  const monthName = (m: string) => formatMonth(m).replace(' р.', '');
   const expenseCats = data.categories.filter((c) => c.kind === 'expense');
 
   const toggleOpen = (id: string) => {
@@ -213,11 +217,25 @@ export function PlanView({ month }: { month: string }) {
           <button className="btn outline" onClick={() => setDraft({ categoryId: expenseCats[0]?.id ?? '', name: '', amount: '' })}>
             <Plus aria-hidden /> Додати рядок
           </button>
-          {table.itemCount === 0 && prevItems.length > 0 && (
-            <button className="btn outline" onClick={() => dispatch({ type: 'plan/upsert', items: prevItems })}>
-              <Copy aria-hidden /> Скопіювати з {formatMonth(shiftMonth(month, -1)).split(' ')[0].toLowerCase()}
-            </button>
-          )}
+        </div>
+      )}
+      {!draft && from && (
+        <div className="plan-copy">
+          <span className="muted small">Скопіювати план з</span>
+          <select value={from} onChange={(e) => setSource(e.target.value)} aria-label="Місяць, з якого копіювати план">
+            {sources.map((m) => (
+              <option key={m} value={m}>
+                {monthName(m)}
+              </option>
+            ))}
+          </select>
+          <button
+            className="btn outline sm"
+            disabled={toCopy.length === 0}
+            onClick={() => dispatch({ type: 'plan/upsert', items: toCopy })}
+          >
+            <Copy aria-hidden /> {toCopy.length ? `Скопіювати (${toCopy.length})` : 'Уже скопійовано'}
+          </button>
         </div>
       )}
       <p className="muted small plan-hint">

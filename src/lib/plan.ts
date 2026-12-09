@@ -84,10 +84,30 @@ export function planTable(data: FinanceData, month: string): PlanTable {
   };
 }
 
+/** Місяці, для яких є план, від найновішого. */
+export function planMonths(data: FinanceData): string[] {
+  return [...new Set((data.plan ?? []).map((p) => p.month))].sort().reverse();
+}
+
+/** Місяць, з якого найлогічніше копіювати: найближчий попередній з планом, інакше найновіший. */
+export function defaultCopySource(data: FinanceData, month: string): string | undefined {
+  const months = planMonths(data).filter((m) => m !== month);
+  return months.find((m) => m < month) ?? months[0];
+}
+
+/**
+ * Рядки місяця `from` для місяця `to` (без позначок «оплачено»).
+ * Рядки, які вже є в `to` (та сама категорія і назва), пропускаються — повторне копіювання нічого не дублює.
+ */
+export function copyPlanFrom(data: FinanceData, from: string, to: string, makeId: () => string): PlanItem[] {
+  const key = (p: PlanItem) => `${p.categoryId}|${norm(p.name ?? '')}`;
+  const existing = new Set((data.plan ?? []).filter((p) => p.month === to).map(key));
+  return (data.plan ?? [])
+    .filter((p) => p.month === from && !existing.has(key(p)))
+    .map((p) => ({ ...p, id: makeId(), month: to, done: false }));
+}
+
 /** Рядки попереднього місяця для копіювання (без позначок «оплачено»). */
 export function copyPlan(data: FinanceData, month: string, makeId: () => string): PlanItem[] {
-  const prev = shiftMonth(month, -1);
-  return (data.plan ?? [])
-    .filter((p) => p.month === prev)
-    .map((p) => ({ ...p, id: makeId(), month, done: false }));
+  return copyPlanFrom(data, shiftMonth(month, -1), month, makeId);
 }

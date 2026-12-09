@@ -1,6 +1,6 @@
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { formatMonth } from '../lib/finance';
+import { formatMonth, shiftMonth } from '../lib/finance';
 
 const SHORT = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
 
@@ -23,6 +23,9 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
 
   return (
     <div className="month-picker" ref={ref}>
+      <button className="icon-btn sm month-step" aria-label="Попередній місяць" onClick={() => onChange(shiftMonth(month, -1))}>
+        <ChevronLeft />
+      </button>
       <button
         className="month-btn"
         aria-haspopup="dialog"
@@ -35,6 +38,9 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (m: 
         <Calendar aria-hidden size={20} />
         <span>{formatMonth(month).replace(' р.', '')}</span>
         <ChevronDown aria-hidden size={18} />
+      </button>
+      <button className="icon-btn sm month-step" aria-label="Наступний місяць" onClick={() => onChange(shiftMonth(month, 1))}>
+        <ChevronRight />
       </button>
       {open && (
         <div className="month-pop" role="dialog" aria-label="Оберіть місяць">

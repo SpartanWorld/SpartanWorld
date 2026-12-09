@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { copyPlan, planTable } from './plan';
+import { copyPlan, copyPlanFrom, defaultCopySource, planMonths, planTable } from './plan';
 import { createInitialData, reducer } from './store';
 
 describe('plan table', () => {
@@ -35,5 +35,22 @@ describe('plan table', () => {
     d = reducer(d, { type: 'plan/delete', id: 'x' });
     d = reducer(d, { type: 'data/merge', file: { kind: 'dh-merge', plan: [{ id: 'x', month: '2026-12', categoryId: 'cat-1', amount: 1 }] } });
     expect(d.plan).toEqual([]);
+  });
+});
+
+describe('копіювання плану з будь-якого місяця', () => {
+  it('копіює грудень у січень наступного року без позначок і без дублів', () => {
+    const data = createInitialData();
+    data.plan = [
+      { id: 'a', month: '2026-12', categoryId: 'c1', name: 'ЄП', amount: 100, done: true },
+      { id: 'b', month: '2026-12', categoryId: 'c1', name: 'ЄСВ', amount: 200, done: true },
+      { id: 'c', month: '2027-01', categoryId: 'c1', name: 'єп', amount: 150 },
+    ];
+    let n = 0;
+    expect(planMonths(data)).toEqual(['2027-01', '2026-12']);
+    expect(defaultCopySource(data, '2027-01')).toBe('2026-12');
+    expect(defaultCopySource(data, '2027-03')).toBe('2027-01');
+    const items = copyPlanFrom(data, '2026-12', '2027-01', () => `n${++n}`);
+    expect(items).toEqual([{ id: 'n1', month: '2027-01', categoryId: 'c1', name: 'ЄСВ', amount: 200, done: false }]);
   });
 });
