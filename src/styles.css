@@ -608,3 +608,11 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .plan-assign { grid-column: 2 / -1; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font: inherit; font-size: 0.8rem; color: var(--muted); max-width: 100%; }
 .plan-open .muted.small { white-space: nowrap; }
 @media (max-width: 480px) { .plan-open .unplanned { display: none; } }
+.trend-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.trend-head h2 { margin: 0; }
+.trend-head .chip { padding: 5px 12px; }
+.trend-head .chip:disabled { opacity: 0.4; }
+.rows li.cat-row { display: block; padding: 0; }
+.cat-row-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cat-txs { list-style: none; margin: 0 0 8px 44px; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+.cat-txs li { display: flex; gap: 10px; align-items: center; min-width: 0; }
