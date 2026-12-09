@@ -672,3 +672,20 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .income-strip > div { background: var(--green-soft, var(--surface-2)); }
 .muted.tiny { font-size: 0.72rem; }
 .tax-head { flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.account-card.grouped { flex-wrap: wrap; }
+.account-card.excluded .amount { color: var(--muted); }
+.icon-btn.on { color: var(--primary); background: var(--green-soft); }
+.account-lines { list-style: none; margin: 4px 0 0; padding: 0 0 0 86px; width: 100%; display: grid; gap: 2px; }
+.account-lines li { display: grid; grid-template-columns: 42px minmax(0, auto) 1fr 32px; gap: 10px; align-items: center; padding: 4px 0; border-top: 1px solid var(--border); }
+.account-lines .cur { font-weight: 700; color: var(--muted); font-size: 0.85rem; }
+.account-lines .line-amount { font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; background: none; border: 0; color: inherit; cursor: text; padding: 2px 4px; border-radius: 6px; text-align: left; }
+.account-lines .line-amount:hover { background: var(--surface-2); }
+.account-lines .plan-cell-input { text-align: left; max-width: 140px; }
+.account-addline { width: 100%; display: flex; gap: 6px; padding-left: 86px; flex-wrap: wrap; }
+.account-addline input { flex: 1 1 100px; min-width: 0; }
+.account-addline select { width: 80px; }
+.inline-check { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; font-weight: 500; color: var(--text); }
+.inline-check input { width: 18px; height: 18px; }
+@media (max-width: 640px) {
+  .account-lines, .account-addline { padding-left: 0; }
+}

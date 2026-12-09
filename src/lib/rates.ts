@@ -46,7 +46,7 @@ export function totalInUAH(
 ): Cents | null {
   let total = 0;
   for (const a of accounts) {
-    if (a.archived) continue;
+    if (a.archived || a.excludeFromTotal) continue;
     const v = toUAH(accountBalance(a, transactions), a.currency, rates);
     if (v === null) return null;
     total += v;
@@ -56,4 +56,14 @@ export function totalInUAH(
 
 export function ratesAreStale(rates: ExchangeRates | undefined, today: string): boolean {
   return !rates || (rates.source === 'nbu' && rates.date < today);
+}
+
+/** Запаси: сума рахунків, виключених із загального балансу, у гривні (без курсу валюта не враховується). */
+export function reservesInUAH(accounts: Account[], transactions: Transaction[], rates: ExchangeRates | undefined): Cents {
+  let total = 0;
+  for (const a of accounts) {
+    if (a.archived || !a.excludeFromTotal) continue;
+    total += toUAH(accountBalance(a, transactions), a.currency, rates) ?? 0;
+  }
+  return total;
 }
