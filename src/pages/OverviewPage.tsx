@@ -1,11 +1,12 @@
 import { ChevronDown, ChevronRight, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import type { PageProps } from '../App';
+import { capitalTotal } from '../lib/capital';
 import { ForecastCard } from '../components/ForecastCard';
 import { MonthPicker } from '../components/MonthPicker';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
-import { accountBalance, budgetProgress, formatMoney, monthSummary, sortTransactions, totalsByCurrency } from '../lib/finance';
+import { accountBalance, budgetProgress, formatMoney, monthSummary, sortTransactions, todayISO, totalsByCurrency } from '../lib/finance';
 import { totalInUAH } from '../lib/rates';
 import { upcoming } from '../lib/recurring';
 import { formatDay } from '../components/RecurringView';
@@ -17,6 +18,7 @@ import { TransactionRow } from './TransactionsPage';
 export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
   const { data } = useFinance();
   const totals = totalsByCurrency(data.accounts, data.transactions);
+  const capital = capitalTotal(data, todayISO());
   const multiCurrency = Object.keys(totals).length > 1;
   const totalUAH = totalInUAH(data.accounts, data.transactions, data.rates);
   const uah = monthSummary(data, month).find((s) => s.currency === 'UAH') ?? {
@@ -60,6 +62,11 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
             {totalUAH !== null
               ? `${(Object.entries(totals) as [CurrencyCode, number][]).map(([c, v]) => formatMoney(v, c)).join(' + ')} за курсом ${data.rates?.source === 'manual' ? 'введеним вручну' : 'НБУ'}`
               : 'Лише гривневі рахунки: курси валют ще не завантажені.'}
+          </p>
+        )}
+        {capital > 0 && (
+          <p className="hero-note">
+            + капітал {formatMoney(Math.round(capital / 100) * 100)} = статки {formatMoney(Math.round(((totalUAH ?? totals.UAH ?? 0) + capital) / 100) * 100)}
           </p>
         )}
         <button className="hero-toggle" onClick={toggleAccounts} aria-expanded={showAccounts}>

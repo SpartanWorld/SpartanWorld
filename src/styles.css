@@ -554,3 +554,20 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .split-row select, .split-row input { min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; }
 .split-row .split-note { grid-column: 1 / -1; font-size: 0.88rem; padding: 6px 10px; }
 .link-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Капітал */
+.capital-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 70px; margin-top: 12px; align-items: end; }
+.capital-bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 2px; }
+.capital-bar span { width: 100%; border-radius: 4px 4px 2px 2px; background: currentColor; opacity: 0.75; min-height: 2px; }
+.capital-bar small { font-size: 0.62rem; opacity: 0.7; }
+.asset-card { padding: 12px 14px; }
+.asset-card.archived { opacity: 0.6; }
+.asset-top { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; text-align: left; color: inherit; cursor: pointer; font: inherit; }
+.asset-sum { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.asset-body { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 8px; }
+.asset-update { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.asset-update input { min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; }
+.asset-update .btn { grid-column: span 2; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.asset-history { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.asset-history li { display: flex; align-items: center; gap: 10px; }
+.asset-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
