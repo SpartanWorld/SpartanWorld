@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { useFinance } from './lib/context';
 import { NotificationBell } from './components/NotificationBell';
+import { SyncBadge } from './components/SyncCard';
 import { Welcome } from './components/Welcome';
 import { monthOf, todayISO } from './lib/finance';
 import { AccountsPage } from './pages/AccountsPage';
@@ -65,6 +66,7 @@ export function App() {
           ))}
         </nav>
         <div className="topbar-actions">
+          <SyncBadge onClick={() => go('settings')} />
           <NotificationBell
             onOpen={(target) =>
               target === 'goals' ? go('budgets', 'goals') : go(target, target === 'transactions' ? 'recurring' : undefined)

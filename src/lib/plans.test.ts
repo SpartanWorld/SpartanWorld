@@ -4,8 +4,6 @@ import { applyRecurring, dueDate, nextDueDate, recurringMonthlyTotals, upcoming 
 import { createInitialData, reducer } from './store';
 import type { Goal, Recurring } from './types';
 
-let n = 0;
-const makeId = () => `r${++n}`;
 
 const rent: Recurring = {
   id: 'rent',
@@ -26,25 +24,26 @@ describe('recurring', () => {
   });
 
   it('back-fills every due month up to today, but not future dates', () => {
-    const { transactions, recurring } = applyRecurring([rent], '2026-12-08', makeId);
+    const { transactions, recurring } = applyRecurring([rent], '2026-12-08');
     expect(transactions.map((t) => t.date)).toEqual(['2026-10-31', '2026-11-30']);
+    expect(transactions[0].id).toBe('rec-rent-2026-10');
     expect(transactions[0]).toMatchObject({ type: 'expense', amount: 1_200_000, categoryId: 'cat-4', note: 'Оренда', recurringId: 'rent' });
     expect(recurring[0].lastApplied).toBe('2026-11');
     expect(nextDueDate(recurring[0])).toBe('2026-12-31');
   });
 
   it('is idempotent and skips paused items', () => {
-    const first = applyRecurring([rent], '2026-12-08', makeId);
-    const second = applyRecurring(first.recurring, '2026-12-08', makeId);
+    const first = applyRecurring([rent], '2026-12-08');
+    const second = applyRecurring(first.recurring, '2026-12-08');
     expect(second.transactions).toHaveLength(0);
     expect(second.recurring[0]).toBe(first.recurring[0]);
-    expect(applyRecurring([{ ...rent, paused: true }], '2027-06-01', makeId).transactions).toHaveLength(0);
+    expect(applyRecurring([{ ...rent, paused: true }], '2027-06-01').transactions).toHaveLength(0);
   });
 
   it('creates the payment on its due day', () => {
     const netflix: Recurring = { ...rent, id: 'nf', day: 8, startMonth: '2026-12', amount: 39_900 };
-    expect(applyRecurring([netflix], '2026-12-07', makeId).transactions).toHaveLength(0);
-    expect(applyRecurring([netflix], '2026-12-08', makeId).transactions).toHaveLength(1);
+    expect(applyRecurring([netflix], '2026-12-07').transactions).toHaveLength(0);
+    expect(applyRecurring([netflix], '2026-12-08').transactions).toHaveLength(1);
   });
 
   it('applies through the reducer and only once', () => {

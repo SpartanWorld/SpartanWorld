@@ -396,3 +396,15 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
   .notice-pop { position: fixed; left: 12px; right: 12px; top: 72px; width: auto; }
 }
 .compare-note { margin: -8px 0 8px; }
+
+/* Синхронізація */
+.btn.google { background: var(--surface); color: var(--text); border: 1.5px solid var(--border); }
+.btn.light.google { background: #fff; color: #1f2937; border: none; }
+.btn:disabled { opacity: 0.6; cursor: default; }
+.sync-title { display: block; }
+.sync-sub { display: block; font-weight: 500; }
+.sync-badge.ok svg, .sync-badge.syncing svg { color: var(--green); }
+.sync-badge.error svg, .sync-badge.offline svg { color: var(--red); }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }

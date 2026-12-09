@@ -3,10 +3,12 @@ import { todayISO } from './finance';
 import { fetchNbuRates, ratesAreStale } from './rates';
 import { loadData, reducer, saveData, type Action } from './store';
 import type { FinanceData } from './types';
+import { useSync, type SyncState } from './sync/useSync';
 
 interface FinanceContextValue {
   data: FinanceData;
   dispatch: (action: Action) => void;
+  sync: SyncState;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -29,7 +31,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [needsRates]);
-  return <FinanceContext.Provider value={{ data, dispatch }}>{children}</FinanceContext.Provider>;
+  const sync = useSync(data, dispatch);
+  return <FinanceContext.Provider value={{ data, dispatch, sync }}>{children}</FinanceContext.Provider>;
 }
 
 export function useFinance(): FinanceContextValue {

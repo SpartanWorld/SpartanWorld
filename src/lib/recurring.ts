@@ -25,7 +25,6 @@ export function nextDueDate(r: Recurring): string {
 export function applyRecurring(
   list: Recurring[],
   today: string,
-  makeId: () => string,
 ): { transactions: Transaction[]; recurring: Recurring[] } {
   const transactions: Transaction[] = [];
   const recurring = list.map((r) => {
@@ -37,7 +36,8 @@ export function applyRecurring(
       const date = dueDate(r, month);
       if (date > today) break;
       const tx: Transaction = {
-        id: makeId(),
+        // Детермінований id: якщо два пристрої створять той самий платіж офлайн, синхронізація не задвоїть його.
+        id: `rec-${r.id}-${month}`,
         type: r.type,
         accountId: r.accountId,
         amount: r.amount,
