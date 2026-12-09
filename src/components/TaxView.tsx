@@ -21,6 +21,11 @@ const date = (iso: string) => {
   const [, m, d] = iso.split('-');
   return `${d}.${m}`;
 };
+const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+const dateY = (iso: string) => {
+  const [y, m, d] = iso.split('-');
+  return `${d}.${m}.${y}`;
+};
 const KIND_LABEL: Record<TaxKind, string> = { ep: 'ЄП', vz: 'Військовий збір', esv: 'ЄСВ', other: 'Інше / комісія' };
 const PLAN_NAMES = { ep: 'ЄП', esv: 'ЄСВ', vz: 'Військовий збір' } as const;
 const TAX_CATEGORY: Category = { id: 'cat-taxes', name: 'Податки', kind: 'expense', color: '#b5523b', icon: 'bank' };
@@ -32,6 +37,15 @@ export function TaxView({ month }: { month: string }) {
   const [showSettings, setShowSettings] = useState(false);
   const [showPaid, setShowPaid] = useState(false);
   const [notice, setNotice] = useState('');
+  const [mode, setModeState] = useState<'quarter' | 'month'>(() =>
+    localStorage.getItem('finance-app:tax-view') === 'month' ? 'month' : 'quarter',
+  );
+  const setMode = (m: 'quarter' | 'month') => {
+    localStorage.setItem('finance-app:tax-view', m);
+    setModeState(m);
+  };
+  const monthQuarter = Math.ceil(Number(month.slice(5, 7)) / 3);
+  const [qPick, setQPick] = useState<number | null>(null);
 
   const quarters = yearTax(data, settings, year);
   const income = fopIncomeByMonth(data, settings);
@@ -68,6 +82,22 @@ export function TaxView({ month }: { month: string }) {
     dispatch({ type: 'plan/upsert', items });
     setNotice(`Додано в план на ${monthName.toLowerCase()}: ЄП ${num(t.ep)}, ЄСВ ${num(t.esv)}, ВЗ ${num(t.vz)} ₴.`);
   }
+
+  const qSel = quarters[(qPick ?? monthQuarter) - 1];
+  const qFrom = `${year}-${String((qSel.quarter - 1) * 3 + 1).padStart(2, '0')}-01`;
+  const qTo = `${year}-${String(qSel.quarter * 3).padStart(2, '0')}-31`;
+  const qPaid = taxPaid(data, qFrom, qTo);
+  // ЄП і ВЗ за квартал платять після кварталу: враховуємо сплати до строку сплати.
+  const qPaidLate = taxPaid(data, qFrom, qSel.payBy);
+  const qRows: Array<[TaxKind, number, number]> = [
+    ['ep', qSel.ep, qPaidLate.ep],
+    ['esv', qSel.esv, qPaid.esv],
+    ['vz', qSel.vz, qPaidLate.vz],
+    ['other', 0, qPaid.other],
+  ];
+  const qDue = qSel.ep + qSel.vz + qSel.esv;
+  const qPaidSum = qPaidLate.ep + qPaidLate.vz + qPaid.esv;
+  const nextYearQ4 = qSel.quarter === 4 ? `, подається вже в ${year + 1} році` : '';
 
   const rows: Array<[TaxKind, number, number]> = [
     ['ep', thisMonth.ep, monthPaid.ep],
@@ -162,6 +192,95 @@ export function TaxView({ month }: { month: string }) {
         )}
       </section>
 
+      <div className="chip-wrap tax-mode" role="tablist" aria-label="Період">
+        <button role="tab" aria-selected={mode === 'quarter'} className={`chip${mode === 'quarter' ? ' on' : ''}`} onClick={() => setMode('quarter')}>
+          Квартал
+        </button>
+        <button role="tab" aria-selected={mode === 'month'} className={`chip${mode === 'month' ? ' on' : ''}`} onClick={() => setMode('month')}>
+          Місяць
+        </button>
+      </div>
+
+      {mode === 'quarter' && (
+        <section className="card">
+          <div className="tax-head">
+            <h2>
+              {ROMAN[qSel.quarter]} квартал {year}
+            </h2>
+            <span className="chip-wrap">
+              {quarters.map((q) => (
+                <button key={q.quarter} className={`chip sm${q.quarter === qSel.quarter ? ' on' : ''}`} onClick={() => setQPick(q.quarter)}>
+                  {ROMAN[q.quarter]}
+                </button>
+              ))}
+            </span>
+          </div>
+          <div className="plan-summary">
+            <div>
+              <span className="muted small">Дохід ФОП</span>
+              <strong>{num(qSel.income)} ₴</strong>
+            </div>
+            <div>
+              <span className="muted small">Податки</span>
+              <strong>{num(qDue)} ₴</strong>
+            </div>
+            <div>
+              <span className="muted small">{qPaidSum >= qDue ? 'Сплачено' : 'Лишилось сплатити'}</span>
+              <strong className={qPaidSum >= qDue ? 'positive' : 'negative'}>{num(qPaidSum >= qDue ? qPaidSum : qDue - qPaidSum)} ₴</strong>
+            </div>
+          </div>
+          <div className="plan-table tax-table">
+            <div className="plan-head">
+              <span>Податок</span>
+              <span>Нарах.</span>
+              <span>Сплачено</span>
+              <span />
+            </div>
+            {qRows
+              .filter(([k, plan, paid]) => k !== 'other' || paid > 0 || plan > 0)
+              .map(([k, plan, paid]) => (
+                <div key={k} className="plan-row">
+                  <span className="plan-name">{KIND_LABEL[k]}</span>
+                  <span className="plan-num">{plan ? num(plan) : '—'}</span>
+                  <span className={`plan-num ${paid >= plan && plan > 0 ? 'positive' : ''}`}>{paid ? num(paid) : '—'}</span>
+                  <span />
+                </div>
+              ))}
+          </div>
+          <ul className="tax-deadlines">
+            <li>
+              Декларація за {ROMAN[qSel.quarter]} кв. — до <strong>{dateY(qSel.declareBy)}</strong>
+              {nextYearQ4}
+            </li>
+            <li>
+              ЄП і військовий збір — до <strong>{dateY(qSel.payBy)}</strong>
+            </li>
+            <li>
+              ЄСВ — до <strong>{dateY(qSel.esvBy)}</strong>
+            </li>
+          </ul>
+          <div className="tax-q tax-q-months">
+            <div className="tax-q-head">
+              <span>Місяць</span>
+              <span>Дохід</span>
+              <span>ЄП</span>
+              <span>ВЗ</span>
+              <span>ЄСВ</span>
+            </div>
+            {qSel.months.map((m) => (
+              <div key={m.month} className="tax-q-row">
+                <span>{formatMonth(m.month).replace(/ \d{4}.*$/, '')}</span>
+                <span>{num(m.income)}</span>
+                <span>{num(m.ep)}</span>
+                <span>{num(m.vz)}</span>
+                <span>{num(m.esv)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {mode === 'month' && (
       <section className="card">
         <h2>{monthName}: план і факт</h2>
         <p className="muted small">Дохід ФОП за місяць: {formatMoney(income.get(month) ?? 0)}</p>
@@ -210,6 +329,7 @@ export function TaxView({ month }: { month: string }) {
         </button>
         {notice && <p className="muted small">{notice}</p>}
       </section>
+      )}
 
       <section className="card">
         <h2>Квартали {year}</h2>
@@ -223,7 +343,13 @@ export function TaxView({ month }: { month: string }) {
             <span>Строк</span>
           </div>
           {quarters.map((q) => (
-            <div key={q.quarter} className={`tax-q-row ${next?.quarter === q.quarter ? 'next' : ''}`}>
+            <div
+              key={q.quarter}
+              role="button"
+              tabIndex={0}
+              onClick={() => (setMode('quarter'), setQPick(q.quarter))}
+              className={`tax-q-row clickable ${next?.quarter === q.quarter ? 'next' : ''}${mode === 'quarter' && q.quarter === qSel.quarter ? ' sel' : ''}`}
+            >
               <span>{q.quarter}</span>
               <span>{num(q.income)}</span>
               <span>{num(q.ep)}</span>

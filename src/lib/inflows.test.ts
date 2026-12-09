@@ -58,3 +58,25 @@ describe('inflows', () => {
     expect(merged.inflows).toHaveLength(2);
   });
 });
+
+describe('доходи місяця в бюджеті', () => {
+  it('надійшло з надходжень, податки з ФОП, чистими', async () => {
+    const { incomeBreakdown } = await import('./budgetIncome');
+    const data: FinanceData = {
+      ...createInitialData(),
+      rates,
+      inflows: [
+        { id: 'x', month: '2026-12', client: 'A', amount: 2000000, currency: 'UAH', fact: 2000000, paid: true, source: 'ФОП' },
+        { id: 'y', month: '2026-12', client: 'B', amount: 1000000, currency: 'UAH', source: 'Картка' },
+      ],
+    };
+    const r = incomeBreakdown(data, '2026-12');
+    expect(r.source).toBe('inflows');
+    expect(r.income).toBe(2000000);
+    expect(r.expected).toBe(1000000);
+    // ЄП 5 % + ВЗ 1 % від 20 000 + ЄСВ за 2026.
+    const { esvMonthly } = await import('./tax');
+    expect(r.tax).toBe(100000 + 20000 + esvMonthly(2026));
+    expect(r.net).toBe(2000000 - r.tax);
+  });
+});

@@ -63,7 +63,10 @@ export function fopAccountIds(data: FinanceData, settings: TaxSettings): Set<str
   return new Set(data.accounts.filter((a) => /фоп/i.test(a.name)).map((a) => a.id));
 }
 
-/** Доходи ФОП за місяцями (лише операції «дохід» на рахунках ФОП, без переказів між своїми рахунками). */
+/**
+ * Доходи ФОП за місяцями: операції «дохід» на рахунках ФОП (без переказів між своїми рахунками),
+ * а для місяців, де заповнені «Надходження» з позначкою ФОП, — сума їхнього факту.
+ */
 export function fopIncomeByMonth(data: FinanceData, settings: TaxSettings): Map<string, Cents> {
   const ids = fopAccountIds(data, settings);
   const currency = new Map(data.accounts.map((a) => [a.id, a.currency]));
@@ -77,6 +80,14 @@ export function fopIncomeByMonth(data: FinanceData, settings: TaxSettings): Map<
     const m = monthOf(t.date);
     result.set(m, (result.get(m) ?? 0) + Math.round(t.amount * r));
   }
+  // Ручні «Надходження» на ФОП точніші за банківські операції: якщо за місяць вони є, беремо їх.
+  const manual = new Map<string, Cents>();
+  for (const x of data.inflows ?? []) {
+    if (!x.fact || !/^(fop|фоп)$/i.test(x.source ?? '')) continue;
+    const m = x.date ? monthOf(x.date) : x.month;
+    manual.set(m, (manual.get(m) ?? 0) + x.fact);
+  }
+  for (const [m, v] of manual) result.set(m, v);
   return result;
 }
 
