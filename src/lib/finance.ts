@@ -100,6 +100,27 @@ export function totalsByCurrency(
   return totals;
 }
 
+/** Місяць (YYYY-MM) або довільний період з датами включно (YYYY-MM-DD). */
+export type Period = string | { from: string; to: string };
+
+export function inPeriod(date: string, period: Period): boolean {
+  return typeof period === 'string' ? monthOf(date) === period : date >= period.from && date <= period.to;
+}
+
+/** Останній день місяця YYYY-MM. */
+export function monthEnd(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return `${month}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`;
+}
+
+/** Місяці YYYY-MM, які перетинає період. */
+export function monthsOf(period: Period): string[] {
+  if (typeof period === 'string') return [period];
+  const out: string[] = [];
+  for (let m = monthOf(period.from); m <= monthOf(period.to) && out.length < 120; m = shiftMonth(m, 1)) out.push(m);
+  return out;
+}
+
 export interface MonthSummary {
   currency: CurrencyCode;
   income: Cents;
@@ -110,12 +131,12 @@ export interface MonthSummary {
 /** Доходи та витрати за місяць, згруповані за валютою рахунку. Перекази не враховуються. */
 export function monthSummary(
   data: Pick<FinanceData, 'accounts' | 'transactions'>,
-  month: string,
+  month: Period,
 ): MonthSummary[] {
   const currencyOf = new Map(data.accounts.map((a) => [a.id, a.currency]));
   const byCurrency = new Map<CurrencyCode, MonthSummary>();
   for (const t of data.transactions) {
-    if (t.type === 'transfer' || monthOf(t.date) !== month) continue;
+    if (t.type === 'transfer' || !inPeriod(t.date, month)) continue;
     const currency = currencyOf.get(t.accountId) ?? 'UAH';
     const s = byCurrency.get(currency) ?? { currency, income: 0, expense: 0, net: 0 };
     if (t.type === 'income') s.income += t.amount;
@@ -137,13 +158,13 @@ export interface CategoryTotal {
 /** Витрати за категоріями за місяць в одній валюті, від найбільшої. */
 export function expensesByCategory(
   data: Pick<FinanceData, 'accounts' | 'transactions' | 'categories'>,
-  month: string,
+  month: Period,
   currency: CurrencyCode = 'UAH',
 ): CategoryTotal[] {
   const currencyOf = new Map(data.accounts.map((a) => [a.id, a.currency]));
   const totals = new Map<string | undefined, Cents>();
   for (const t of data.transactions) {
-    if (t.type !== 'expense' || monthOf(t.date) !== month) continue;
+    if (t.type !== 'expense' || !inPeriod(t.date, month)) continue;
     if ((currencyOf.get(t.accountId) ?? 'UAH') !== currency) continue;
     totals.set(t.categoryId, (totals.get(t.categoryId) ?? 0) + t.amount);
   }
@@ -203,11 +224,13 @@ export interface TrendPoint {
 /** Доходи та витрати за останні `count` місяців до `endMonth` включно (в одній валюті). */
 export function monthlyTrend(
   data: Pick<FinanceData, 'accounts' | 'transactions'>,
-  endMonth: string,
-  count: number,
+  endMonth: string | string[],
+  count = 6,
   currency: CurrencyCode = 'UAH',
 ): TrendPoint[] {
-  const months = Array.from({ length: count }, (_, i) => shiftMonth(endMonth, i - count + 1));
+  const months = Array.isArray(endMonth)
+    ? endMonth
+    : Array.from({ length: count }, (_, i) => shiftMonth(endMonth, i - count + 1));
   const points = new Map(months.map((m) => [m, { month: m, income: 0, expense: 0 }]));
   const currencyOf = new Map(data.accounts.map((a) => [a.id, a.currency]));
   for (const t of data.transactions) {
@@ -232,7 +255,7 @@ export interface StructureSlice {
 /** Структура витрат: `top` найбільших категорій, решта об'єднується в «Інше». */
 export function expenseStructure(
   data: Pick<FinanceData, 'accounts' | 'transactions' | 'categories'>,
-  month: string,
+  month: Period,
   top = 3,
   currency: CurrencyCode = 'UAH',
 ): StructureSlice[] {

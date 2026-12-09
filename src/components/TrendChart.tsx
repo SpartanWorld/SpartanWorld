@@ -1,40 +1,74 @@
+import { useState } from 'react';
 import { formatMoney, formatMonth, type TrendPoint } from '../lib/finance';
 
 const W = 600;
-const H = 180;
+const H = 200;
+const PAD_TOP = 18;
 const PAD_BOTTOM = 22;
 
 function shortMonth(month: string) {
   return formatMonth(month).split(' ')[0].slice(0, 3);
 }
 
-/** Стовпчики доходів і витрат по місяцях (SVG, без бібліотек). */
+function monthTitle(month: string) {
+  const t = formatMonth(month).replace(/\s*р\.$/, '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** 87 736 ₴ → «88к», 1 250 000 → «1,3м» */
+function compact(cents: number) {
+  const v = cents / 100;
+  if (v >= 1_000_000) return `${(v / 1_000_000).toLocaleString('uk-UA', { maximumFractionDigits: 1 })}м`;
+  if (v >= 1000) return `${Math.round(v / 1000)}к`;
+  return String(Math.round(v));
+}
+
+/** Стовпчики доходів і витрат по місяцях. Наведення або дотик показує суми місяця. */
 export function TrendChart({ points }: { points: TrendPoint[] }) {
+  const lastWithData = points.reduce((acc, p, i) => (p.income || p.expense ? i : acc), points.length - 1);
+  const [selected, setSelected] = useState<number | null>(null);
+  const active = selected ?? lastWithData;
   const max = Math.max(1, ...points.flatMap((p) => [p.income, p.expense]));
   const slot = W / points.length;
   const bar = Math.min(28, slot / 3);
   const plotH = H - PAD_BOTTOM;
+  const scale = plotH - PAD_TOP;
+  const showLabels = points.length <= 8;
+  const cur = points[active];
 
   return (
     <div className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Доходи та витрати по місяцях">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="Доходи та витрати по місяцях"
+        onMouseLeave={() => setSelected(null)}
+      >
         <line x1={0} x2={W} y1={plotH} y2={plotH} className="axis" />
         {points.map((p, i) => {
           const cx = slot * i + slot / 2;
-          const hi = (p.income / max) * (plotH - 4);
-          const he = (p.expense / max) * (plotH - 4);
+          const hi = (p.income / max) * scale;
+          const he = (p.expense / max) * scale;
           return (
-            <g key={p.month}>
-              <rect x={cx - bar - 1} y={plotH - hi} width={bar} height={hi} rx={3} className="bar-income">
-                <title>
-                  {formatMonth(p.month)}: доходи {formatMoney(p.income)}
-                </title>
-              </rect>
-              <rect x={cx + 1} y={plotH - he} width={bar} height={he} rx={3} className="bar-expense">
-                <title>
-                  {formatMonth(p.month)}: витрати {formatMoney(p.expense)}
-                </title>
-              </rect>
+            <g
+              key={p.month}
+              className={`trend-group${i === active ? ' active' : ''}`}
+              onMouseEnter={() => setSelected(i)}
+              onClick={() => setSelected(i)}
+            >
+              <rect x={slot * i} y={0} width={slot} height={H} className="hit" />
+              <rect x={cx - bar - 1} y={plotH - hi} width={bar} height={hi} rx={3} className="bar-income" />
+              <rect x={cx + 1} y={plotH - he} width={bar} height={he} rx={3} className="bar-expense" />
+              {showLabels && p.income > 0 && (
+                <text x={cx - bar / 2 - 1} y={plotH - hi - 5} textAnchor="middle" className="bar-label">
+                  {compact(p.income)}
+                </text>
+              )}
+              {showLabels && p.expense > 0 && (
+                <text x={cx + bar / 2 + 1} y={plotH - he - 5} textAnchor="middle" className="bar-label">
+                  {compact(p.expense)}
+                </text>
+              )}
               <text x={cx} y={H - 6} textAnchor="middle" className="tick">
                 {shortMonth(p.month)}
               </text>
@@ -42,6 +76,20 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
           );
         })}
       </svg>
+      {cur && (
+        <div className="trend-detail" aria-live="polite">
+          <span className="trend-month">{monthTitle(cur.month)}</span>
+          <span>
+            <i className="swatch bar-income" /> {formatMoney(cur.income)}
+          </span>
+          <span>
+            <i className="swatch bar-expense" /> {formatMoney(cur.expense)}
+          </span>
+          <span className={cur.income - cur.expense >= 0 ? 'positive' : 'negative'}>
+            Залишок {formatMoney(cur.income - cur.expense)}
+          </span>
+        </div>
+      )}
       <div className="legend small">
         <span>
           <i className="swatch bar-income" /> Доходи
@@ -49,6 +97,7 @@ export function TrendChart({ points }: { points: TrendPoint[] }) {
         <span>
           <i className="swatch bar-expense" /> Витрати
         </span>
+        <span className="muted">Наведіть або торкніться місяця</span>
       </div>
     </div>
   );
