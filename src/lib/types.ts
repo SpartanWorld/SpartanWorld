@@ -134,6 +134,30 @@ export interface ClientAlias {
   client: string;
 }
 
+export type AssetKind = 'deposit' | 'bonds' | 'crypto' | 'stocks' | 'other';
+
+/** Актив капіталу: депозит, ОВДП, крипта тощо. */
+export interface Asset {
+  id: string;
+  name: string;
+  kind: AssetKind;
+  currency: CurrencyCode;
+  /** Річна ставка, % (депозити, ОВДП). */
+  rate?: number;
+  /** Дата погашення / завершення депозиту. */
+  maturity?: string;
+  archived?: boolean;
+}
+
+/** Знімок вартості активу на дату. `invested` — скільки всього вкладено на цю дату. */
+export interface AssetValue {
+  id: string;
+  assetId: string;
+  date: string;
+  value: Cents;
+  invested?: Cents;
+}
+
 /** Налаштування ФОП-спрощенця. */
 export interface TaxSettings {
   group: 1 | 2 | 3;
@@ -159,6 +183,9 @@ export interface FinanceData {
   rules?: CategoryRule[];
   /** Обʼєднання назв клієнтів. */
   clients?: ClientAlias[];
+  /** Капітал. */
+  assets?: Asset[];
+  assetValues?: AssetValue[];
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
   /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */

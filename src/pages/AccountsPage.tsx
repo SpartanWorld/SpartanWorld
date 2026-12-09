@@ -1,6 +1,7 @@
 import { Archive, ArchiveRestore, Pencil, Trash2, Wallet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Empty, PageHeader, PrimaryAction } from '../components/ui';
+import { CapitalView } from '../components/CapitalView';
+import { Empty, PageHeader, PrimaryAction, Tabs } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { accountBalance, centsToInput, CURRENCIES, formatMoney, newId } from '../lib/finance';
 import { toUAH } from '../lib/rates';
@@ -14,6 +15,30 @@ function parseSigned(value: string): number | null {
 }
 
 export function AccountsPage() {
+  const [view, setView] = useState<'accounts' | 'capital'>(() =>
+    localStorage.getItem('finance-app:accounts-view') === 'capital' ? 'capital' : 'accounts',
+  );
+  const choose = (v: 'accounts' | 'capital') => {
+    localStorage.setItem('finance-app:accounts-view', v);
+    setView(v);
+  };
+  return (
+    <div className="stack">
+      <PageHeader title={view === 'capital' ? 'Капітал' : 'Рахунки'} />
+      <Tabs
+        value={view}
+        onChange={choose}
+        options={[
+          ['accounts', 'Рахунки'],
+          ['capital', 'Капітал'],
+        ]}
+      />
+      {view === 'capital' ? <CapitalView /> : <AccountsList />}
+    </div>
+  );
+}
+
+function AccountsList() {
   const { data, dispatch } = useFinance();
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const [name, setName] = useState('');
@@ -57,8 +82,7 @@ export function AccountsPage() {
   const editingAccount = editing && editing !== 'new' ? editing : null;
 
   return (
-    <div className="stack">
-      <PageHeader title="Рахунки" />
+    <>
 
       {editing ? (
         <form className="card form" onSubmit={submit}>
@@ -144,6 +168,6 @@ export function AccountsPage() {
           );
         })}
       </div>
-    </div>
+    </>
   );
 }

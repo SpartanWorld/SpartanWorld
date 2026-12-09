@@ -1,4 +1,4 @@
-import type { Account, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
+import type { Account, Asset, AssetValue, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
 import { applyMono, type MonoApply } from './monobank/importer';
@@ -83,6 +83,10 @@ export type Action =
   | { type: 'rule/upsert'; rule: CategoryRule }
   | { type: 'rule/delete'; id: string }
   | { type: 'rules/apply' }
+  | { type: 'asset/upsert'; asset: Asset }
+  | { type: 'asset/delete'; id: string }
+  | { type: 'assetValue/upsert'; value: AssetValue }
+  | { type: 'assetValue/delete'; id: string }
   | { type: 'client/upsert'; alias: ClientAlias }
   | { type: 'client/delete'; id: string }
   | { type: 'category/ensure'; category: Category }
@@ -162,6 +166,25 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       return {
         ...state,
         rules: (state.rules ?? []).filter((r) => r.id !== action.id),
+        deleted: [...new Set([...(state.deleted ?? []), action.id])],
+      };
+    case 'asset/upsert':
+      return { ...state, assets: upsert(state.assets ?? [], action.asset) };
+    case 'asset/delete': {
+      const values = (state.assetValues ?? []).filter((v) => v.assetId === action.id).map((v) => v.id);
+      return {
+        ...state,
+        assets: (state.assets ?? []).filter((a) => a.id !== action.id),
+        assetValues: (state.assetValues ?? []).filter((v) => v.assetId !== action.id),
+        deleted: [...new Set([...(state.deleted ?? []), action.id, ...values])],
+      };
+    }
+    case 'assetValue/upsert':
+      return { ...state, assetValues: upsert(state.assetValues ?? [], action.value) };
+    case 'assetValue/delete':
+      return {
+        ...state,
+        assetValues: (state.assetValues ?? []).filter((v) => v.id !== action.id),
         deleted: [...new Set([...(state.deleted ?? []), action.id])],
       };
     case 'client/upsert':
