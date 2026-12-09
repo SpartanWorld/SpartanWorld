@@ -1,4 +1,4 @@
-import { budgetProgress, monthOf, shiftMonth } from './finance';
+import { budgetProgress, expandSplits, monthOf, shiftMonth } from './finance';
 import { goalProgress } from './goals';
 import { upcoming } from './recurring';
 import type { FinanceData } from './types';
@@ -104,7 +104,7 @@ export function compareWithPrevious(
   const sums = new Map<string, { cur: number; prev: number }>();
   let current = 0;
   let previous = 0;
-  for (const t of data.transactions) {
+  for (const t of expandSplits(data.transactions)) {
     if (t.type !== 'expense' || !uah.has(t.accountId)) continue;
     const m = monthOf(t.date);
     if (m !== month && m !== prevMonth) continue;

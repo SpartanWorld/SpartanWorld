@@ -157,6 +157,16 @@ export interface CategoryTotal {
   total: Cents;
 }
 
+/** Операції з розбивкою → окремі частини (для підрахунків за категоріями). Загальні суми не змінюються. */
+export function expandSplits(transactions: Transaction[]): Transaction[] {
+  if (!transactions.some((t) => t.splits?.length)) return transactions;
+  return transactions.flatMap((t) =>
+    t.splits?.length && t.type !== 'transfer'
+      ? t.splits.map((s, i) => ({ ...t, id: `${t.id}#${i}`, categoryId: s.categoryId, amount: s.amount, note: s.note || t.note, splits: undefined }))
+      : [t],
+  );
+}
+
 /** Витрати за категоріями за місяць в одній валюті, від найбільшої. */
 export function expensesByCategory(
   data: Pick<FinanceData, 'accounts' | 'transactions' | 'categories'>,
@@ -165,7 +175,7 @@ export function expensesByCategory(
 ): CategoryTotal[] {
   const currencyOf = new Map(data.accounts.map((a) => [a.id, a.currency]));
   const totals = new Map<string | undefined, Cents>();
-  for (const t of data.transactions) {
+  for (const t of expandSplits(data.transactions)) {
     if (t.type !== 'expense' || !inPeriod(t.date, month)) continue;
     if ((currencyOf.get(t.accountId) ?? 'UAH') !== currency) continue;
     totals.set(t.categoryId, (totals.get(t.categoryId) ?? 0) + t.amount);

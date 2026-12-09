@@ -1,4 +1,4 @@
-import { monthOf, shiftMonth } from './finance';
+import { expandSplits, monthOf, shiftMonth } from './finance';
 import type { Category, Cents, FinanceData, PlanItem } from './types';
 
 export interface PlanItemRow {
@@ -31,7 +31,7 @@ const norm = (s: string) => s.trim().toLowerCase();
 /** Таблиця бюджету на місяць: план за рядками, факт з операцій (гривневі рахунки), статус «оплачено». */
 export function planTable(data: FinanceData, month: string): PlanTable {
   const uah = new Set(data.accounts.filter((a) => a.currency === 'UAH').map((a) => a.id));
-  const expenses = data.transactions.filter((t) => t.type === 'expense' && monthOf(t.date) === month && uah.has(t.accountId));
+  const expenses = expandSplits(data.transactions).filter((t) => t.type === 'expense' && monthOf(t.date) === month && uah.has(t.accountId));
   const factBy = new Map<string, Cents>();
   for (const t of expenses) if (t.categoryId) factBy.set(t.categoryId, (factBy.get(t.categoryId) ?? 0) + t.amount);
 

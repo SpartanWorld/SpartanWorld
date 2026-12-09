@@ -1,3 +1,4 @@
+import { Plus, Split, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { merchantOf } from '../lib/rules';
 import { useFinance } from '../lib/context';
@@ -33,10 +34,22 @@ export function TransactionForm({ initial, onDone }: Props) {
   const [note, setNote] = useState(initial?.note ?? '');
   const [client, setClient] = useState(initial?.client ?? '');
   const [error, setError] = useState('');
+  const [splits, setSplits] = useState<Array<{ categoryId: string; amount: string; note: string }>>(
+    initial?.splits?.map((p) => ({ categoryId: p.categoryId ?? '', amount: centsToInput(p.amount), note: p.note ?? '' })) ?? [],
+  );
+  const total = parseAmount(amount) ?? 0;
+  const splitSum = splits.reduce((s, p) => s + (parseAmount(p.amount) ?? 0), 0);
+  const startSplit = () => {
+    const half = Math.floor(total / 2);
+    setSplits([
+      { categoryId, amount: centsToInput(total - half), note: '' },
+      { categoryId: '', amount: centsToInput(half), note: '' },
+    ]);
+  };
   const merchant = merchantOf(note);
   const existingRule = (data.rules ?? []).find((r) => r.match.toLowerCase() === merchant.toLowerCase());
   const [remember, setRemember] = useState(false);
-  const canRemember = type !== 'transfer' && !!categoryId && merchant.length >= 3 && existingRule?.categoryId !== categoryId;
+  const canRemember = type !== 'transfer' && splits.length === 0 && !!categoryId && merchant.length >= 3 && existingRule?.categoryId !== categoryId;
 
   const categories = data.categories.filter((c) => c.kind === (type === 'income' ? 'income' : 'expense'));
   const from = data.accounts.find((a) => a.id === accountId);
@@ -62,6 +75,13 @@ export function TransactionForm({ initial, onDone }: Props) {
         if (toCents === null || toCents <= 0) return setError('Вкажіть суму зарахування.');
         tx.toAmount = toCents;
       }
+    } else if (splits.length > 0) {
+      const parts = splits.map((p) => ({ categoryId: p.categoryId || undefined, amount: parseAmount(p.amount) ?? 0, note: p.note.trim() || undefined }));
+      if (parts.some((p) => p.amount <= 0)) return setError('Кожна частина має бути більшою за нуль.');
+      const sum = parts.reduce((s, p) => s + p.amount, 0);
+      if (sum !== cents) return setError(`Частини разом ${centsToInput(sum)}, а сума операції ${centsToInput(cents)}.`);
+      tx.splits = parts.map((p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) as typeof p);
+      if (parts[0].categoryId) tx.categoryId = parts[0].categoryId;
     } else if (categoryId && categories.some((c) => c.id === categoryId)) {
       tx.categoryId = categoryId;
     }
@@ -133,7 +153,7 @@ export function TransactionForm({ initial, onDone }: Props) {
                 ))}
             </select>
           </label>
-        ) : (
+        ) : splits.length > 0 ? null : (
           <label>
             Категорія
             <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
@@ -168,6 +188,64 @@ export function TransactionForm({ initial, onDone }: Props) {
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="необовʼязково" />
         </label>
       </div>
+      {type !== 'transfer' &&
+        (splits.length === 0 ? (
+          <button type="button" className="link-btn" disabled={total <= 0} onClick={startSplit}>
+            <Split size={15} aria-hidden /> Розбити на кілька категорій
+          </button>
+        ) : (
+          <div className="split-box">
+            <div className="split-head">
+              <strong>Розбивка</strong>
+              <span className={splitSum === total ? 'muted small' : 'negative small'}>
+                {splitSum === total ? 'Сходиться' : `Лишилось розподілити ${centsToInput(total - splitSum)}`}
+              </span>
+            </div>
+            {splits.map((p, i) => (
+              <div key={i} className="split-row">
+                <select
+                  value={p.categoryId}
+                  aria-label={`Категорія частини ${i + 1}`}
+                  onChange={(e) => setSplits(splits.map((x, j) => (j === i ? { ...x, categoryId: e.target.value } : x)))}
+                >
+                  <option value="">Без категорії</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  inputMode="decimal"
+                  aria-label={`Сума частини ${i + 1}`}
+                  value={p.amount}
+                  onChange={(e) => setSplits(splits.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
+                />
+                <button
+                  type="button"
+                  className="icon-btn sm danger"
+                  aria-label={`Прибрати частину ${i + 1}`}
+                  onClick={() => setSplits(splits.length <= 2 ? [] : splits.filter((_, j) => j !== i))}
+                >
+                  <X />
+                </button>
+                <input
+                  className="split-note"
+                  placeholder="Нотатка до частини"
+                  value={p.note}
+                  onChange={(e) => setSplits(splits.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
+                />
+              </div>
+            ))}
+            <button
+              type="button"
+              className="link-btn"
+              onClick={() => setSplits([...splits, { categoryId: '', amount: centsToInput(Math.max(0, total - splitSum)), note: '' }])}
+            >
+              <Plus size={15} aria-hidden /> Додати частину
+            </button>
+          </div>
+        ))}
       {canRemember && (
         <label className="check remember">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />

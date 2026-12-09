@@ -26,7 +26,12 @@ export function TransactionRow({
   const currency = account?.currency ?? 'UAH';
   const category = t.categoryId ? data.categories.find((c) => c.id === t.categoryId) : undefined;
   const to = t.type === 'transfer' ? data.accounts.find((a) => a.id === t.toAccountId) : undefined;
-  const title = t.type === 'transfer' ? 'Переказ' : (category?.name ?? 'Без категорії');
+  const title =
+    t.type === 'transfer'
+      ? 'Переказ'
+      : t.splits?.length
+        ? t.splits.map((p) => data.categories.find((c) => c.id === p.categoryId)?.name ?? 'Без категорії').join(' + ')
+        : (category?.name ?? 'Без категорії');
   const sub =
     t.type === 'transfer'
       ? `${account?.name ?? '?'} → ${to?.name ?? '?'}`
