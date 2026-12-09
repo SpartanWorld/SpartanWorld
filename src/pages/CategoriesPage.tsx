@@ -1,5 +1,6 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { RulesCard } from '../components/RulesCard';
 import { PageHeader, PrimaryAction } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { newId } from '../lib/finance';
@@ -128,6 +129,7 @@ export function CategoriesPage() {
       )}
       {section('expense', 'Витрати')}
       {section('income', 'Доходи')}
+      <RulesCard />
     </div>
   );
 }

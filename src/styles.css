@@ -518,3 +518,12 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
 .tax-q-row { border-bottom: 1px solid var(--border); }
 .tax-q-row.next { font-weight: 800; }
 .tax-table .plan-head, .tax-table .plan-row { grid-template-columns: minmax(0, 1fr) 70px 84px 0; }
+
+/* Правила автокатегорій */
+.rule-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; margin: 10px 0; }
+.rule-form input, .rule-form select, .rule-hints select { min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; }
+.rule-hints select { max-width: 46%; }
+.rules-sub { font-size: 0.95rem; margin: 14px 0 4px; }
+.rules .btn.outline { margin-top: 8px; }
+label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-size: 0.9rem; font-weight: 500; margin-top: 8px; }
+@media (max-width: 420px) { .rule-form { grid-template-columns: 1fr 1fr; } .rule-form .btn { grid-column: span 2; } }

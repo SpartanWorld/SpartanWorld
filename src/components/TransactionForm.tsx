@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { merchantOf } from '../lib/rules';
 import { useFinance } from '../lib/context';
 import { centsToInput, newId, parseAmount, todayISO } from '../lib/finance';
 import type { Transaction, TransactionType } from '../lib/types';
@@ -31,6 +32,10 @@ export function TransactionForm({ initial, onDone }: Props) {
   const [date, setDate] = useState(initial?.date ?? todayISO());
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState('');
+  const merchant = merchantOf(note);
+  const existingRule = (data.rules ?? []).find((r) => r.match.toLowerCase() === merchant.toLowerCase());
+  const [remember, setRemember] = useState(false);
+  const canRemember = type !== 'transfer' && !!categoryId && merchant.length >= 3 && existingRule?.categoryId !== categoryId;
 
   const categories = data.categories.filter((c) => c.kind === (type === 'income' ? 'income' : 'expense'));
   const from = data.accounts.find((a) => a.id === accountId);
@@ -59,6 +64,10 @@ export function TransactionForm({ initial, onDone }: Props) {
       tx.categoryId = categoryId;
     }
     dispatch({ type: 'transaction/upsert', transaction: tx });
+    if (remember && canRemember) {
+      dispatch({ type: 'rule/upsert', rule: { id: existingRule?.id ?? newId(), match: merchant, categoryId } });
+      dispatch({ type: 'rules/apply' });
+    }
     onDone();
   }
 
@@ -151,6 +160,12 @@ export function TransactionForm({ initial, onDone }: Props) {
           <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="необовʼязково" />
         </label>
       </div>
+      {canRemember && (
+        <label className="check remember">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+          Завжди ставити цю категорію для «{merchant}» (і змінити в схожих операціях)
+        </label>
+      )}
       {error && <p className="error">{error}</p>}
       <div className="actions">
         <button type="button" className="btn ghost" onClick={onDone}>

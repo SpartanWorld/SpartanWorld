@@ -108,6 +108,15 @@ export interface PlanItem {
   done?: boolean;
 }
 
+/** Правило автокатегорії: якщо опис операції містить `match`, ставимо категорію. */
+export interface CategoryRule {
+  id: string;
+  match: string;
+  categoryId: string;
+  /** Тип операцій, до яких застосовується (за замовчуванням — тип категорії). */
+  kind?: CategoryKind;
+}
+
 /** Налаштування ФОП-спрощенця. */
 export interface TaxSettings {
   group: 1 | 2 | 3;
@@ -129,6 +138,8 @@ export interface FinanceData {
   plan?: PlanItem[];
   /** Налаштування податків ФОП. */
   tax?: TaxSettings;
+  /** Правила автокатегорій. */
+  rules?: CategoryRule[];
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
   /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */

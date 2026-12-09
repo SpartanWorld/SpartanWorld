@@ -1,5 +1,6 @@
 import { categoryNameForMcc } from '../csvImport';
 import { accountBalance } from '../finance';
+import { applyRules } from '../rules';
 import type { Account, Category, CurrencyCode, FinanceData, Goal, Transaction } from '../types';
 import type { MonoAccount, MonoJar, MonoStatementItem } from './api';
 
@@ -254,7 +255,7 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
     changed = true;
   }
   const known = knownMonoIds(state);
-  const fresh = action.transactions.filter((t) => {
+  const fresh = applyRules(action.transactions, state.rules, categories).filter((t) => {
     const id = t.importKey?.slice(5) ?? '';
     if (known.has(id)) return false;
     known.add(id);

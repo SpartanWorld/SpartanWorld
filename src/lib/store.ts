@@ -1,8 +1,9 @@
-import type { Account, Budget, Category, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
+import type { Account, Budget, Category, CategoryRule, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
 import { applyMono, type MonoApply } from './monobank/importer';
 import { mergeImport, type MergeFile } from './mergeImport';
+import { applyRules } from './rules';
 
 export const STORAGE_KEY = 'finance-app:v1';
 
@@ -79,6 +80,9 @@ export type Action =
   | { type: 'plan/upsert'; items: PlanItem[] }
   | { type: 'plan/delete'; id: string }
   | { type: 'tax/set'; tax: TaxSettings }
+  | { type: 'rule/upsert'; rule: CategoryRule }
+  | { type: 'rule/delete'; id: string }
+  | { type: 'rules/apply' }
   | { type: 'category/ensure'; category: Category }
   | { type: 'rates/set'; rates: ExchangeRates }
   | { type: 'recurring/upsert'; recurring: Recurring }
@@ -149,7 +153,19 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
         deleted: tomb(state, `budget:${action.categoryId}`),
       };
     case 'transactions/import':
-      return { ...state, transactions: [...state.transactions, ...action.transactions] };
+      return { ...state, transactions: [...state.transactions, ...applyRules(action.transactions, state.rules, state.categories)] };
+    case 'rule/upsert':
+      return { ...state, rules: upsert(state.rules ?? [], action.rule) };
+    case 'rule/delete':
+      return {
+        ...state,
+        rules: (state.rules ?? []).filter((r) => r.id !== action.id),
+        deleted: [...new Set([...(state.deleted ?? []), action.id])],
+      };
+    case 'rules/apply': {
+      const transactions = applyRules(state.transactions, state.rules, state.categories);
+      return transactions.every((t, i) => t === state.transactions[i]) ? state : { ...state, transactions };
+    }
     case 'tax/set':
       return { ...state, tax: action.tax };
     case 'category/ensure':
