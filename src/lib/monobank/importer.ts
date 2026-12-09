@@ -168,27 +168,50 @@ export function fixDoubledInitial(accounts: Account[], transactions: Transaction
 }
 
 /**
- * Рядки з імпортованої таблиці (архівні рахунки), які точно повторюють операцію Monobank:
- * та сама дата, сума і тип. Повертає їхні id — їх треба прибрати, щоб звіти не рахували двічі.
+ * Рядки з імпортованої таблиці (архівні рахунки без Monobank) за місяці, які вже повністю є в імпорті Monobank.
+ * Ті самі покупки там записані вдруге, тож звіти рахували б їх двічі. Повертає id рядків, які треба прибрати.
+ * Місяць вважається покритим, якщо найраніша операція Monobank не пізніше 3 числа цього місяця.
  */
 export function tableDuplicates(transactions: Transaction[], accounts: Account[]): string[] {
   const archived = new Set(accounts.filter((a) => a.archived && !a.monoId).map((a) => a.id));
   if (archived.size === 0) return [];
-  const key = (t: Transaction) => `${t.date}|${t.amount}|${t.type}`;
-  const mono = new Map<string, number>();
-  for (const t of transactions) {
-    if (!t.importKey?.startsWith('mono:')) continue;
-    mono.set(key(t), (mono.get(key(t)) ?? 0) + 1);
+  let first: string | undefined;
+  for (const t of transactions) if (t.importKey?.startsWith('mono:') && (!first || t.date < first)) first = t.date;
+  if (!first) return [];
+  const firstMonth = first.slice(0, 7);
+  const covered = (date: string) => {
+    const m = date.slice(0, 7);
+    return m > firstMonth || (m === firstMonth && Number(first!.slice(8, 10)) <= 3);
+  };
+  return transactions.filter((t) => archived.has(t.accountId) && covered(t.date)).map((t) => t.id);
+}
+
+/**
+ * Перед видаленням рядків таблиці переносимо назву клієнта з доходу таблиці на відповідне надходження Monobank
+ * (та сама сума, ±3 дні), щоб не втратити, від кого були гроші.
+ */
+export function carryClients(transactions: Transaction[], removed: Set<string>): Transaction[] {
+  const table = transactions.filter((t) => removed.has(t.id) && t.type === 'income' && t.note);
+  if (table.length === 0) return transactions;
+  const used = new Set<string>();
+  const clientFor = new Map<string, string>();
+  for (const row of table) {
+    const name = row.client ?? row.note!.split(' · ')[0].trim();
+    const match = transactions.find(
+      (t) =>
+        t.type === 'income' &&
+        !removed.has(t.id) &&
+        !used.has(t.id) &&
+        !t.client &&
+        t.importKey?.startsWith('mono:') &&
+        t.amount === row.amount &&
+        Math.abs(Date.parse(t.date) - Date.parse(row.date)) <= 3 * 86_400_000,
+    );
+    if (!match || !name) continue;
+    used.add(match.id);
+    clientFor.set(match.id, name);
   }
-  const result: string[] = [];
-  for (const t of transactions) {
-    if (!archived.has(t.accountId) || t.type === 'transfer') continue;
-    const n = mono.get(key(t)) ?? 0;
-    if (n === 0) continue;
-    mono.set(key(t), n - 1);
-    result.push(t.id);
-  }
-  return result;
+  return clientFor.size ? transactions.map((t) => (clientFor.has(t.id) ? { ...t, client: clientFor.get(t.id) } : t)) : transactions;
 }
 
 export interface MonoApply {
@@ -253,7 +276,8 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
   }
   const dupes = tableDuplicates(transactions, accounts);
   const removedAll = [...paired.removed, ...dupes];
-  const finalTx = dupes.length ? transactions.filter((t) => !dupes.includes(t.id)) : transactions;
+  const dupeSet = new Set(dupes);
+  const finalTx = dupes.length ? carryClients(transactions, dupeSet).filter((t) => !dupeSet.has(t.id)) : transactions;
   if (fresh.length === 0 && removedAll.length === 0 && !changed) return state;
   const deleted = removedAll.length ? [...new Set([...(state.deleted ?? []), ...removedAll])] : state.deleted;
   return { ...state, accounts, categories, goals, transactions: finalTx, ...(deleted ? { deleted } : {}) };

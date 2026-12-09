@@ -155,17 +155,21 @@ describe('баланс рахунків Monobank', () => {
     expect(fixDoubledInitial([{ ...accounts[0], initialBalance: 5000 }], transactions)).toBeNull();
   });
 
-  it('прибирає рядки таблиці, що повторюють операції Monobank', () => {
+  it('прибирає рядки таблиці за місяці, які вже є в Monobank, і зберігає клієнта', () => {
     const accounts: Account[] = [
       { id: 'm', name: 'ФОП', currency: 'UAH', initialBalance: 0, monoId: 'x' },
       { id: 'xl', name: 'Таблиця', currency: 'UAH', initialBalance: 0, archived: true },
     ];
     const transactions: Transaction[] = [
-      { id: 'mono-1', type: 'income', accountId: 'm', amount: 5000, date: '2026-11-03', importKey: 'mono:1' },
-      { id: 'xl-1', type: 'income', accountId: 'xl', amount: 5000, date: '2026-11-03' },
-      { id: 'xl-2', type: 'income', accountId: 'xl', amount: 5000, date: '2026-11-03' },
-      { id: 'xl-3', type: 'expense', accountId: 'xl', amount: 700, date: '2026-11-04' },
+      { id: 'mono-0', type: 'expense', accountId: 'm', amount: 100, date: '2026-10-02', importKey: 'mono:0' },
+      { id: 'mono-1', type: 'income', accountId: 'm', amount: 5000, date: '2026-11-04', importKey: 'mono:1', note: 'Від: ТОВ ЗНАЄШ' },
+      { id: 'xl-0', type: 'expense', accountId: 'xl', amount: 900, date: '2026-09-15' },
+      { id: 'xl-1', type: 'income', accountId: 'xl', amount: 5000, date: '2026-11-03', note: 'Znaesh Agency · ФОП' },
+      { id: 'xl-2', type: 'expense', accountId: 'xl', amount: 700, date: '2026-10-20' },
     ];
-    expect(tableDuplicates(transactions, accounts)).toEqual(['xl-1']);
+    expect(tableDuplicates(transactions, accounts)).toEqual(['xl-1', 'xl-2']);
+    const d = reducer({ ...createInitialData(), accounts, transactions }, { type: 'mono/apply', transactions: [] });
+    expect(d.transactions.map((t) => t.id)).toEqual(['mono-0', 'mono-1', 'xl-0']);
+    expect(d.transactions[1].client).toBe('Znaesh Agency');
   });
 });
