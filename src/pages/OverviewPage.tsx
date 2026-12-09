@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import type { PageProps } from '../App';
+import { ForecastCard } from '../components/ForecastCard';
 import { MonthPicker } from '../components/MonthPicker';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
@@ -80,6 +81,8 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
       </section>
 
       <SummaryTiles summary={uah} />
+
+      <ForecastCard />
 
       <section className="card">
         <button className="card-link" onClick={() => onNavigate('budgets')}>
