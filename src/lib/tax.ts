@@ -66,11 +66,16 @@ export function fopAccountIds(data: FinanceData, settings: TaxSettings): Set<str
 /** Доходи ФОП за місяцями (лише операції «дохід» на рахунках ФОП, без переказів між своїми рахунками). */
 export function fopIncomeByMonth(data: FinanceData, settings: TaxSettings): Map<string, Cents> {
   const ids = fopAccountIds(data, settings);
+  const currency = new Map(data.accounts.map((a) => [a.id, a.currency]));
+  // Валютний дохід — у гривні за поточним курсом НБУ (наближено; без курсу не враховується).
+  const rate = (c: string | undefined) => (c === 'UAH' ? 1 : c === 'USD' ? data.rates?.USD : c === 'EUR' ? data.rates?.EUR : undefined);
   const result = new Map<string, Cents>();
   for (const t of data.transactions) {
     if (t.type !== 'income' || !ids.has(t.accountId)) continue;
+    const r = rate(currency.get(t.accountId));
+    if (!r) continue;
     const m = monthOf(t.date);
-    result.set(m, (result.get(m) ?? 0) + t.amount);
+    result.set(m, (result.get(m) ?? 0) + Math.round(t.amount * r));
   }
   return result;
 }
