@@ -444,3 +444,45 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
 .hero-toggle { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: inherit; font-weight: 700; font-size: 0.88rem; }
 .hero-toggle .flip { transform: rotate(180deg); }
 .mono-tag { margin-left: 8px; padding: 2px 7px; border-radius: 6px; background: #111; color: #fff; font-size: 0.68rem; font-weight: 800; vertical-align: middle; }
+
+/* План місяця (таблиця бюджету) */
+.plan { display: flex; flex-direction: column; gap: 12px; }
+.plan-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; }
+.plan-summary > div { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 8px 10px; }
+.plan-summary strong { font-size: 1.02rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-table { display: flex; flex-direction: column; }
+.plan-head, .plan-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px 30px; gap: 6px; align-items: center; }
+.plan-head { font-size: 0.75rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 0 0 6px; border-bottom: 1px solid var(--border); }
+.plan-head span:nth-child(2), .plan-head span:nth-child(3) { text-align: right; }
+.plan-head span:last-child { display: grid; place-items: center; }
+.plan-group { border-bottom: 1px solid var(--border); padding: 2px 0; }
+.plan-row { min-height: 38px; }
+.plan-row.cat .plan-name { font-weight: 700; }
+.plan-name { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left; padding: 6px 0; font-size: 0.95rem; color: var(--text); }
+.plan-name svg { color: var(--muted); flex: none; }
+.plan-name .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.plan-cat { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-name .count { background: var(--surface-2); border-radius: 6px; padding: 0 6px; }
+.chev-space { width: 16px; flex: none; }
+.plan-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 0.92rem; }
+.plan-row.sub { padding-left: 37px; min-height: 34px; }
+.plan-row.sub .plan-name { font-weight: 500; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.plan-row.sub .plan-num { font-weight: 500; font-size: 0.88rem; }
+.plan-row.done .plan-name, .plan-group.done > .plan-row.cat .plan-cat { color: var(--muted); }
+.plan-bar { height: 3px; margin: 0 36px 6px 37px; background: var(--surface-2); border-radius: 2px; overflow: hidden; }
+.plan-bar i { display: block; height: 100%; background: var(--green-bar); }
+.plan-bar i.over { background: var(--red-bar); }
+.tick { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--border); display: grid; place-items: center; justify-self: center; background: var(--surface); }
+.tick.on { background: var(--green); border-color: var(--green); color: #fff; }
+.plan-add-sub { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0 8px 37px; color: var(--muted); font-weight: 600; font-size: 0.85rem; }
+.plan-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: var(--surface-2); padding: 12px; border-radius: 14px; }
+.plan-form select { grid-column: 1 / -1; }
+.plan-form .error { grid-column: 1 / -1; }
+.plan-form-actions { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+.plan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.plan-actions .btn { flex: 1; justify-content: center; }
+.plan-hint { margin: 0; }
+
+.toggle { grid-auto-flow: column; grid-auto-columns: 1fr; grid-template-columns: none; }
+.plan-head, .plan-row { grid-template-columns: minmax(0, 1fr) 58px 58px 28px; gap: 4px; }
+.plan-name .count { font-size: 0.72rem; padding: 0 5px; }
