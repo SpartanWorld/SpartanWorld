@@ -35,6 +35,7 @@ export function TransactionForm({ initial, onDone }: Props) {
   const [note, setNote] = useState(initial?.note ?? '');
   const [client, setClient] = useState(initial?.client ?? '');
   const [tags, setTags] = useState((initial?.tags ?? []).join(', '));
+  const [planItemId, setPlanItemId] = useState(initial?.planItemId ?? '');
   const known = allTags(data).slice(0, 8);
   const current = parseTags(tags);
   const toggleTag = (tag: string) =>
@@ -57,6 +58,8 @@ export function TransactionForm({ initial, onDone }: Props) {
   const [remember, setRemember] = useState(false);
   const canRemember = type !== 'transfer' && splits.length === 0 && !!categoryId && merchant.length >= 3 && existingRule?.categoryId !== categoryId;
 
+  const planItems = (data.plan ?? []).filter((p) => p.month === date.slice(0, 7) && p.name);
+  const catName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '';
   const categories = data.categories.filter((c) => c.kind === (type === 'income' ? 'income' : 'expense'));
   const from = data.accounts.find((a) => a.id === accountId);
   const to = data.accounts.find((a) => a.id === toAccountId);
@@ -69,7 +72,12 @@ export function TransactionForm({ initial, onDone }: Props) {
     if (!accountId) return setError('Спершу створіть рахунок.');
     if (!date) return setError('Вкажіть дату.');
 
-    const tx: Transaction = { id: initial?.id ?? newId(), type, amount: cents, accountId, date };
+    // Зберігаємо службові поля (importKey тощо), які форма не показує.
+    const base: Partial<Transaction> = { ...(initial ?? {}) };
+    for (const k of ['note', 'client', 'tags', 'toAccountId', 'toAmount', 'splits', 'categoryId', 'planItemId'] as const) delete base[k];
+    const tx: Transaction = { ...base, id: initial?.id ?? newId(), type, amount: cents, accountId, date };
+    const item = planItems.find((p) => p.id === planItemId);
+    if (type === 'expense' && item) tx.planItemId = item.id;
     if (note.trim()) tx.note = note.trim();
     if (type === 'income' && client.trim()) tx.client = client.trim();
     if (current.length) tx.tags = current;
@@ -91,6 +99,8 @@ export function TransactionForm({ initial, onDone }: Props) {
       if (parts[0].categoryId) tx.categoryId = parts[0].categoryId;
     } else if (categoryId && categories.some((c) => c.id === categoryId)) {
       tx.categoryId = categoryId;
+    } else if (type === 'expense' && item) {
+      tx.categoryId = item.categoryId;
     }
     dispatch({ type: 'transaction/upsert', transaction: tx });
     if (remember && canRemember) {
@@ -168,6 +178,26 @@ export function TransactionForm({ initial, onDone }: Props) {
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {type === 'expense' && splits.length === 0 && planItems.length > 0 && (
+          <label>
+            Пункт плану
+            <select
+              value={planItemId}
+              onChange={(e) => {
+                setPlanItemId(e.target.value);
+                const it = planItems.find((p) => p.id === e.target.value);
+                if (it && !categoryId) setCategoryId(it.categoryId);
+              }}
+            >
+              <option value="">— за категорією</option>
+              {planItems.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {catName(p.categoryId)} → {p.name}
                 </option>
               ))}
             </select>
