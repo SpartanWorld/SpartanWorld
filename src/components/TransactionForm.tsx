@@ -1,6 +1,7 @@
 import { Plus, Split, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { merchantOf } from '../lib/rules';
+import { AccountSelect, CategorySelect } from './AddableSelect';
 import { allTags, parseTags } from '../lib/tags';
 import { useFinance } from '../lib/context';
 import { centsToInput, newId, parseAmount, todayISO } from '../lib/finance';
@@ -142,45 +143,23 @@ export function TransactionForm({ initial, onDone }: Props) {
         </label>
         <label>
           {type === 'transfer' ? 'З рахунку' : 'Рахунок'}
-          <select
+          <AccountSelect
             value={accountId}
-            onChange={(e) => {
-              const id = e.target.value;
+            onChange={(id) => {
               setAccountId(id);
               if (toAccountId === id) setToAccountId(accounts.find((a) => a.id !== id)?.id ?? '');
             }}
-          >
-            {accounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} ({a.currency})
-              </option>
-            ))}
-          </select>
+          />
         </label>
         {type === 'transfer' ? (
           <label>
             На рахунок
-            <select value={toAccountId} onChange={(e) => setToAccountId(e.target.value)}>
-              {accounts
-                .filter((a) => a.id !== accountId)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
-                  </option>
-                ))}
-            </select>
+            <AccountSelect value={toAccountId} exclude={accountId} onChange={setToAccountId} />
           </label>
         ) : splits.length > 0 ? null : (
           <label>
             Категорія
-            <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-              <option value="">Без категорії</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
+            <CategorySelect kind={type === 'income' ? 'income' : 'expense'} value={categoryId} onChange={setCategoryId} />
           </label>
         )}
         {type === 'expense' && splits.length === 0 && planItems.length > 0 && (
@@ -253,18 +232,12 @@ export function TransactionForm({ initial, onDone }: Props) {
             </div>
             {splits.map((p, i) => (
               <div key={i} className="split-row">
-                <select
+                <CategorySelect
+                  kind={type === 'income' ? 'income' : 'expense'}
                   value={p.categoryId}
-                  aria-label={`Категорія частини ${i + 1}`}
-                  onChange={(e) => setSplits(splits.map((x, j) => (j === i ? { ...x, categoryId: e.target.value } : x)))}
-                >
-                  <option value="">Без категорії</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  ariaLabel={`Категорія частини ${i + 1}`}
+                  onChange={(id) => setSplits(splits.map((x, j) => (j === i ? { ...x, categoryId: id } : x)))}
+                />
                 <input
                   inputMode="decimal"
                   aria-label={`Сума частини ${i + 1}`}

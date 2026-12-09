@@ -651,3 +651,14 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .cat-txs .form { margin: 6px 0 10px; }
 .cat-txs li > .form { flex: 1; min-width: 0; font-size: 1rem; }
 @media (max-width: 640px) { .cat-txs { margin-left: 0; } }
+.account-card { position: relative; padding-left: 8px; gap: 10px; }
+.account-card .drag-handle { display: grid; place-items: center; width: 20px; height: 40px; flex: none; color: var(--muted); cursor: grab; touch-action: none; opacity: 0.6; }
+.account-card .drag-handle:hover { opacity: 1; }
+.account-card.dragging { box-shadow: var(--shadow); z-index: 2; background: var(--surface-2); }
+.account-card.dragging .drag-handle { cursor: grabbing; opacity: 1; }
+.addable { display: flex; gap: 4px; align-items: center; min-width: 0; }
+.addable input { flex: 1; min-width: 0; }
+@media (max-width: 640px) {
+  .account-card .grow { flex: 1 1 calc(100% - 94px); }
+  .account-card .amount { margin-left: 90px; }
+}

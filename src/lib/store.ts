@@ -82,6 +82,7 @@ export type Action =
   | { type: 'plan/delete'; id: string }
   | { type: 'planFact/set'; month: string; categoryId: string; amount: Cents | null; id: string }
   | { type: 'planOrder/set'; order: string[] }
+  | { type: 'accounts/reorder'; order: string[] }
   | { type: 'tax/set'; tax: TaxSettings }
   | { type: 'rule/upsert'; rule: CategoryRule }
   | { type: 'rule/delete'; id: string }
@@ -248,6 +249,14 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       if (action.amount === null) return { ...state, planFacts: rest, deleted };
       const fact: PlanFact = { id: action.id, month: action.month, categoryId: action.categoryId, amount: action.amount };
       return { ...state, planFacts: [...rest, fact], deleted };
+    }
+    case 'accounts/reorder': {
+      const pos = new Map(action.order.map((id, i) => [id, i]));
+      const accounts = state.accounts
+        .map((a, i) => ({ a, k: pos.get(a.id) ?? action.order.length + i }))
+        .sort((x, y) => x.k - y.k)
+        .map((x) => x.a);
+      return { ...state, accounts };
     }
     case 'planOrder/set':
       return { ...state, planOrder: action.order };

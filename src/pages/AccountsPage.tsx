@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, Pencil, Trash2, Wallet } from 'lucide-react';
+import { Archive, ArchiveRestore, GripVertical, Pencil, Trash2, Wallet } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { CapitalView } from '../components/CapitalView';
 import { DebtsView } from '../components/DebtsView';
@@ -6,6 +6,7 @@ import { Empty, PageHeader, PrimaryAction, Tabs } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { accountBalance, centsToInput, CURRENCIES, formatMoney, newId } from '../lib/finance';
 import { toUAH } from '../lib/rates';
+import { useDragOrder } from '../lib/useDragOrder';
 import type { Account, CurrencyCode } from '../lib/types';
 
 /** Як parseAmount, але дозволяє мінус (наприклад, кредитна картка). */
@@ -49,6 +50,11 @@ function AccountsList() {
   const [initial, setInitial] = useState('0');
   const [error, setError] = useState('');
 
+  const dnd = useDragOrder(
+    data.accounts.map((a) => a.id),
+    (order) => dispatch({ type: 'accounts/reorder', order }),
+  );
+  const shown = dnd.order.map((id) => data.accounts.find((a) => a.id === id)!).filter(Boolean);
   const used = (id: string) => data.transactions.some((t) => t.accountId === id || t.toAccountId === id);
 
   function open(a: Account | 'new' | null) {
@@ -128,11 +134,18 @@ function AccountsList() {
 
       {data.accounts.length === 0 && <Empty>Рахунків ще немає.</Empty>}
       <div className="account-list">
-        {data.accounts.map((a) => {
+        {shown.map((a) => {
           const b = accountBalance(a, data.transactions);
           const inUAH = a.currency !== 'UAH' ? toUAH(b, a.currency, data.rates) : null;
           return (
-            <article key={a.id} className={a.archived ? 'account-card archived' : 'account-card'}>
+            <article
+              key={a.id}
+              ref={dnd.ref(a.id)}
+              className={`account-card${a.archived ? ' archived' : ''}${dnd.dragging === a.id ? ' dragging' : ''}`}
+            >
+              <span className="drag-handle" aria-label="Перетягніть, щоб змінити порядок" title="Перетягніть" {...dnd.handle(a.id)}>
+                <GripVertical aria-hidden size={18} />
+              </span>
               <span className="cat-icon lg neutral">
                 <Wallet aria-hidden />
               </span>
