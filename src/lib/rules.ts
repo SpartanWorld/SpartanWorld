@@ -21,6 +21,7 @@ export function matchRule(t: Pick<Transaction, 'type' | 'note'>, rules: Category
 export function applyRules(transactions: Transaction[], rules: CategoryRule[] | undefined, categories: Category[]): Transaction[] {
   if (!rules?.length) return transactions;
   return transactions.map((t) => {
+    if (t.splits?.length) return t;
     const rule = matchRule(t, rules, categories);
     return rule && rule.categoryId !== t.categoryId ? { ...t, categoryId: rule.categoryId } : t;
   });

@@ -129,3 +129,18 @@ describe('isFinanceData', () => {
     expect(isFinanceData(null)).toBe(false);
   });
 });
+
+describe('розбивка операції', () => {
+  it('рахує частини в різних категоріях', async () => {
+    const { expandSplits, expensesByCategory } = await import('./finance');
+    const data = {
+      accounts: [{ id: 'a', name: 'К', currency: 'UAH' as const, initialBalance: 0 }],
+      categories: [],
+      transactions: [
+        { id: 't', type: 'expense' as const, accountId: 'a', amount: 1000, date: '2026-12-01', categoryId: 'food', splits: [{ categoryId: 'food', amount: 700 }, { categoryId: 'home', amount: 300 }] },
+      ],
+    };
+    expect(expandSplits(data.transactions)).toHaveLength(2);
+    expect(expensesByCategory(data, '2026-12').map((c) => [c.categoryId, c.total])).toEqual([['food', 700], ['home', 300]]);
+  });
+});

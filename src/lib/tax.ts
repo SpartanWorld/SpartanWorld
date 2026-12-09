@@ -1,4 +1,4 @@
-import { monthOf } from './finance';
+import { expandSplits, monthOf } from './finance';
 import type { Cents, FinanceData, TaxSettings, Transaction } from './types';
 
 export type { TaxSettings };
@@ -119,7 +119,7 @@ export interface TaxPaid {
 /** Фактичні сплати податків за період [from, to] (дати YYYY-MM-DD включно). */
 export function taxPaid(data: FinanceData, from: string, to: string): TaxPaid {
   const cats = new Set(data.categories.filter((c) => /податк/i.test(c.name)).map((c) => c.id));
-  const items = data.transactions
+  const items = expandSplits(data.transactions)
     .filter((t) => t.date >= from && t.date <= to && isTaxPayment(t, cats))
     .sort((a, b) => b.date.localeCompare(a.date));
   const paid: TaxPaid = { ep: 0, vz: 0, esv: 0, other: 0, total: 0, items };

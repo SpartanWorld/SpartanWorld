@@ -9,6 +9,7 @@ import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
 import {
   todayISO,
+  expandSplits,
   expensesByCategory,
   expenseStructure,
   formatMoney,
@@ -64,7 +65,7 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
     () =>
       cats.size === 0
         ? data
-        : { ...data, transactions: data.transactions.filter((t) => cats.has(t.categoryId ?? NONE)) },
+        : { ...data, transactions: expandSplits(data.transactions).filter((t) => cats.has(t.categoryId ?? NONE)) },
     [data, cats],
   );
 
