@@ -50,6 +50,8 @@ export interface Transaction {
   recurringId?: string;
   /** Клієнт (для доходів); якщо не задано — визначається з опису. */
   client?: string;
+  /** Теги, напр. «відпустка», «ремонт». */
+  tags?: string[];
   /** Розбивка на кілька категорій; суми в сумі дорівнюють amount. */
   splits?: TransactionSplit[];
 }

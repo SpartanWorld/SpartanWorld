@@ -43,13 +43,16 @@ export interface TxFilter {
   accountId: string;
   /** '' = усі, 'none' = без категорії */
   categoryId: string;
+  /** '' = усі */
+  tag?: string;
 }
 
-export const EMPTY_FILTER: TxFilter = { type: '', accountId: '', categoryId: '' };
+export const EMPTY_FILTER: TxFilter = { type: '', accountId: '', categoryId: '', tag: '' };
 
 export function matchesFilter(t: Transaction, f: TxFilter): boolean {
   if (f.type && t.type !== f.type) return false;
   if (f.accountId && t.accountId !== f.accountId && t.toAccountId !== f.accountId) return false;
+  if (f.tag && !t.tags?.includes(f.tag)) return false;
   if (f.categoryId === 'none') return t.type !== 'transfer' && !t.categoryId;
   if (f.categoryId && t.categoryId !== f.categoryId) return false;
   return true;
