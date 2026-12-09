@@ -4,6 +4,7 @@ import type { PageProps } from '../App';
 import { MonthPicker } from '../components/MonthPicker';
 import { GoalsView } from '../components/GoalsView';
 import { PlanView } from '../components/PlanView';
+import { TaxView } from '../components/TaxView';
 import { Empty, PageHeader, PrimaryAction, ProgressBar, Tabs } from '../components/ui';
 import { useFinance } from '../lib/context';
 import { budgetProgress, centsToInput, formatMoney, parseAmount, type BudgetProgress } from '../lib/finance';
@@ -62,11 +63,11 @@ export function BudgetCard({
   );
 }
 
-type View = 'plan' | 'limits' | 'goals';
+type View = 'plan' | 'taxes' | 'limits' | 'goals';
 
 export function BudgetsPage(props: PageProps) {
   const [view, setView] = useState<View>(
-    props.initialView === 'goals' ? 'goals' : props.initialView === 'limits' ? 'limits' : 'plan',
+    props.initialView === 'goals' || props.initialView === 'limits' || props.initialView === 'taxes' ? props.initialView : 'plan',
   );
   return (
     <div className="stack">
@@ -77,12 +78,17 @@ export function BudgetsPage(props: PageProps) {
         value={view}
         onChange={setView}
         options={[
-          ['plan', 'План місяця'],
+          ['plan', 'План'],
+          ['taxes', 'Податки'],
           ['limits', 'Ліміти'],
           ['goals', 'Цілі'],
         ]}
       />
-      {view === 'plan' ? <PlanView month={props.month} /> : view === 'limits' ? <BudgetsView month={props.month} /> : <GoalsView />}
+      {view === 'plan' ? (
+        <PlanView month={props.month} />
+      ) : view === 'taxes' ? (
+        <TaxView month={props.month} />
+      ) : view === 'limits' ? <BudgetsView month={props.month} /> : <GoalsView />}
     </div>
   );
 }

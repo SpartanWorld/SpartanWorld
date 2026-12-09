@@ -492,3 +492,29 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
 .plan-copy { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .plan-copy select { flex: 1 1 140px; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; }
 .plan-copy .btn { padding: 7px 12px; font-size: 0.9rem; }
+
+/* Податки ФОП */
+.tax-head { display: flex; align-items: center; justify-content: space-between; }
+.tax-head h2 { margin: 0; }
+.tax-settings { display: grid; gap: 10px; margin: 12px 0; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.tax-settings label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.tax-settings select { padding: 8px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; }
+.tax-settings fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.tax-settings legend { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+.tax-settings label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.tax-limit { display: grid; gap: 6px; margin: 14px 0; }
+.tax-limit-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
+.tax-next { margin: 12px 0 0; font-size: 0.9rem; line-height: 1.45; }
+.tax-total { font-weight: 800; border-top: 1px solid var(--border); }
+.tax-card .plan-summary { margin-top: 4px; }
+.link-btn { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 8px 0; color: var(--muted); font-weight: 600; cursor: pointer; }
+.tax-paid { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
+.tax-paid li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 8px; }
+.tax-paid-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tax-q { display: grid; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+.tax-q-head, .tax-q-row { display: grid; grid-template-columns: 22px repeat(4, minmax(0, 1fr)) 48px; gap: 4px; padding: 7px 0; text-align: right; }
+.tax-q-head > :first-child, .tax-q-row > :first-child { text-align: left; }
+.tax-q-head { font-size: 0.72rem; color: var(--muted); font-weight: 700; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+.tax-q-row { border-bottom: 1px solid var(--border); }
+.tax-q-row.next { font-weight: 800; }
+.tax-table .plan-head, .tax-table .plan-row { grid-template-columns: minmax(0, 1fr) 70px 84px 0; }
