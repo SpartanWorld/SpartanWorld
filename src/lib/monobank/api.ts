@@ -41,6 +41,8 @@ export interface MonoStatementItem {
   amount: number;
   hold?: boolean;
   comment?: string;
+  /** Платник / отримувач (для переказів і надходжень на ФОП). */
+  counterName?: string;
 }
 
 export class MonoError extends Error {

@@ -48,6 +48,8 @@ export interface Transaction {
   importKey?: string;
   /** Якщо створено з регулярного платежу. */
   recurringId?: string;
+  /** Клієнт (для доходів); якщо не задано — визначається з опису. */
+  client?: string;
 }
 
 /** Щомісячний ліміт витрат за категорією. */
@@ -117,6 +119,13 @@ export interface CategoryRule {
   kind?: CategoryKind;
 }
 
+/** Обʼєднання назв клієнта: якщо опис/платник містить `match`, клієнт — `client`. */
+export interface ClientAlias {
+  id: string;
+  match: string;
+  client: string;
+}
+
 /** Налаштування ФОП-спрощенця. */
 export interface TaxSettings {
   group: 1 | 2 | 3;
@@ -140,6 +149,8 @@ export interface FinanceData {
   tax?: TaxSettings;
   /** Правила автокатегорій. */
   rules?: CategoryRule[];
+  /** Обʼєднання назв клієнтів. */
+  clients?: ClientAlias[];
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
   /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */

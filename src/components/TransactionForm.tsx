@@ -31,6 +31,7 @@ export function TransactionForm({ initial, onDone }: Props) {
   const [categoryId, setCategoryId] = useState(initial?.categoryId ?? '');
   const [date, setDate] = useState(initial?.date ?? todayISO());
   const [note, setNote] = useState(initial?.note ?? '');
+  const [client, setClient] = useState(initial?.client ?? '');
   const [error, setError] = useState('');
   const merchant = merchantOf(note);
   const existingRule = (data.rules ?? []).find((r) => r.match.toLowerCase() === merchant.toLowerCase());
@@ -51,6 +52,7 @@ export function TransactionForm({ initial, onDone }: Props) {
 
     const tx: Transaction = { id: initial?.id ?? newId(), type, amount: cents, accountId, date };
     if (note.trim()) tx.note = note.trim();
+    if (type === 'income' && client.trim()) tx.client = client.trim();
     if (type === 'transfer') {
       if (!toAccountId || toAccountId === accountId)
         return setError('Оберіть інший рахунок для переказу.');
@@ -153,6 +155,12 @@ export function TransactionForm({ initial, onDone }: Props) {
               value={toAmount}
               onChange={(e) => setToAmount(e.target.value)}
             />
+          </label>
+        )}
+        {type === 'income' && (
+          <label className="wide">
+            Клієнт
+            <input value={client} onChange={(e) => setClient(e.target.value)} placeholder="визначиться з опису" />
           </label>
         )}
         <label className="wide">
