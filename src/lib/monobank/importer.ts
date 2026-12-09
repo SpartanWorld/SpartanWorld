@@ -80,6 +80,7 @@ export function itemsToTransactions(items: MonoStatementItem[], account: Account
       if (categoryId) tx.categoryId = categoryId;
     }
     if (note) tx.note = note;
+    if (tx.type === 'income' && item.counterName?.trim()) tx.client = item.counterName.trim();
     result.push(tx);
   }
   return result;

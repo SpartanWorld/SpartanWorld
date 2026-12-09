@@ -538,3 +538,11 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .forecast-chart path { fill: none; stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; }
 .forecast-chart .zero { stroke: var(--red); stroke-dasharray: 4 4; stroke-width: 1; }
 .forecast-axis { display: flex; justify-content: space-between; }
+
+/* Клієнти */
+.client-row { align-items: flex-start; }
+.client-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.client-bar { height: 6px; border-radius: 99px; background: var(--surface-2); margin: 5px 0 3px; overflow: hidden; }
+.client-bar span { display: block; height: 100%; border-radius: 99px; background: var(--primary); }
+.client-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.client-form input { flex: 1 1 140px; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface); font: inherit; }

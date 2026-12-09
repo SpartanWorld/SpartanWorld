@@ -57,6 +57,7 @@ export function mergeData(preferred: FinanceData, other: FinanceData): FinanceDa
     goals: unionById(preferred.goals, other.goals, deleted),
     plan: unionById(preferred.plan, other.plan, deleted),
     rules: unionById(preferred.rules, other.rules, deleted),
+    clients: unionById(preferred.clients, other.clients, deleted),
     budgets: [
       ...preferred.budgets,
       ...other.budgets.filter((b) => !preferred.budgets.some((p) => p.categoryId === b.categoryId)),

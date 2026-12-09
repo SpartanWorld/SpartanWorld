@@ -1,4 +1,4 @@
-import type { Account, Budget, Category, CategoryRule, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
+import type { Account, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
 import { applyMono, type MonoApply } from './monobank/importer';
@@ -83,6 +83,8 @@ export type Action =
   | { type: 'rule/upsert'; rule: CategoryRule }
   | { type: 'rule/delete'; id: string }
   | { type: 'rules/apply' }
+  | { type: 'client/upsert'; alias: ClientAlias }
+  | { type: 'client/delete'; id: string }
   | { type: 'category/ensure'; category: Category }
   | { type: 'rates/set'; rates: ExchangeRates }
   | { type: 'recurring/upsert'; recurring: Recurring }
@@ -160,6 +162,14 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       return {
         ...state,
         rules: (state.rules ?? []).filter((r) => r.id !== action.id),
+        deleted: [...new Set([...(state.deleted ?? []), action.id])],
+      };
+    case 'client/upsert':
+      return { ...state, clients: upsert(state.clients ?? [], action.alias) };
+    case 'client/delete':
+      return {
+        ...state,
+        clients: (state.clients ?? []).filter((c) => c.id !== action.id),
         deleted: [...new Set([...(state.deleted ?? []), action.id])],
       };
     case 'rules/apply': {
