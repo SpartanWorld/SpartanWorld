@@ -54,3 +54,33 @@ describe('копіювання плану з будь-якого місяця', 
     expect(items).toEqual([{ id: 'n1', month: '2027-01', categoryId: 'c1', name: 'ЄСВ', amount: 200, done: false }]);
   });
 });
+
+describe('план: віднесення, ручний факт, порядок', () => {
+  it('операція, віднесена до пункту, рахується там; ручний факт і порядок', () => {
+    let d = createInitialData();
+    d.accounts = [{ id: 'a', name: 'К', currency: 'UAH', initialBalance: 0 }];
+    d.categories = [
+      { id: 'save', name: 'Відкладення', kind: 'expense', color: '', icon: '' },
+      { id: 'tr', name: 'Транспорт', kind: 'expense', color: '', icon: '' },
+      { id: 'food', name: 'Продукти', kind: 'expense', color: '', icon: '' },
+    ];
+    d.plan = [
+      { id: 'p1', month: '2026-12', categoryId: 'save', name: 'Бухарест', amount: 4000_00 },
+      { id: 'p2', month: '2026-12', categoryId: 'food', amount: 8000_00 },
+    ];
+    d.transactions = [
+      { id: 't1', type: 'expense', accountId: 'a', amount: 3875_00, date: '2026-12-05', categoryId: 'tr', note: 'Квиток', planItemId: 'p1' },
+      { id: 't2', type: 'expense', accountId: 'a', amount: 500_00, date: '2026-12-06', categoryId: 'food' },
+    ];
+    let t = planTable(d, '2026-12');
+    expect(t.rows.map((r) => [r.categoryId, r.fact])).toEqual([['save', 3875_00], ['food', 500_00]]);
+    expect(t.rows[0].items[0].fact).toBe(3875_00);
+    d = reducer(d, { type: 'planFact/set', month: '2026-12', categoryId: 'food', amount: 700_00, id: 'f1' });
+    d = reducer(d, { type: 'planOrder/set', order: ['food', 'save'] });
+    t = planTable(d, '2026-12');
+    expect(t.rows.map((r) => [r.categoryId, r.fact, r.manual])).toEqual([['food', 700_00, true], ['save', 3875_00, false]]);
+    d = reducer(d, { type: 'planFact/set', month: '2026-12', categoryId: 'food', amount: null, id: '' });
+    expect(planTable(d, '2026-12').rows[0].fact).toBe(500_00);
+    expect(d.deleted).toContain('f1');
+  });
+});

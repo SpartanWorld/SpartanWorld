@@ -81,7 +81,7 @@ export function CategoryIcon({
   size = 'md',
 }: {
   category: Pick<Category, 'icon' | 'name' | 'color'> | undefined;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
 }) {
   const Icon = iconFor(category);
   return (

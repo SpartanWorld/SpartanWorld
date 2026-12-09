@@ -52,6 +52,8 @@ export interface Transaction {
   client?: string;
   /** Теги, напр. «відпустка», «ремонт». */
   tags?: string[];
+  /** Віднесено до рядка плану (напр. квиток — у «Відкладення → Бухарест»), а не до своєї категорії. */
+  planItemId?: string;
   /** Розбивка на кілька категорій; суми в сумі дорівнюють amount. */
   splits?: TransactionSplit[];
 }
@@ -118,6 +120,16 @@ export interface PlanItem {
   name?: string;
   amount: Cents;
   done?: boolean;
+  /** Факт, поправлений вручну (замість автоматичного). */
+  fact?: Cents;
+}
+
+/** Факт категорії за місяць, поправлений вручну. id = `pf:<місяць>:<категорія>`. */
+export interface PlanFact {
+  id: string;
+  month: string;
+  categoryId: string;
+  amount: Cents;
 }
 
 /** Правило автокатегорії: якщо опис операції містить `match`, ставимо категорію. */
@@ -201,6 +213,10 @@ export interface FinanceData {
   recurring?: Recurring[];
   goals?: Goal[];
   plan?: PlanItem[];
+  /** Ручні поправки факту категорій у плані. */
+  planFacts?: PlanFact[];
+  /** Порядок категорій у плані (id категорій). */
+  planOrder?: string[];
   /** Налаштування податків ФОП. */
   tax?: TaxSettings;
   /** Правила автокатегорій. */

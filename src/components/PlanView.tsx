@@ -1,9 +1,10 @@
-import { Check, ChevronDown, ChevronRight, Copy, Plus, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Plus, Trash2 } from 'lucide-react';
+import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFinance } from '../lib/context';
 import { centsToInput, formatMonth, newId, parseAmount } from '../lib/finance';
 import { copyPlanFrom, defaultCopySource, planMonths, planTable, type PlanRow } from '../lib/plan';
 import type { PlanItem } from '../lib/types';
+import { CategoryIcon } from '../lib/icons';
 import { Empty } from './ui';
 
 /** 12 345,6 ₴ → «12 346» (без символу, щоб таблиця була вузькою). */
@@ -17,6 +18,70 @@ interface Draft {
   name: string;
   amount: string;
   done?: boolean;
+}
+
+/** Число в таблиці; подвійний клік (або Enter) — редагування. Порожнє значення — скинути. */
+function Cell({
+  value,
+  editable,
+  manual,
+  className = '',
+  label,
+  onSave,
+  onLocked,
+}: {
+  value: number;
+  editable: boolean;
+  manual?: boolean;
+  className?: string;
+  label: string;
+  onSave: (cents: number | null) => void;
+  onLocked?: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState('');
+  const start = () => {
+    if (!editable) return onLocked?.();
+    setText(value ? centsToInput(value) : '');
+    setEditing(true);
+  };
+  if (editing) {
+    const commit = () => {
+      setEditing(false);
+      const t = text.trim();
+      if (t === '') return onSave(null);
+      const v = parseAmount(t);
+      if (v !== null && v !== value) onSave(v);
+    };
+    return (
+      <input
+        className="plan-cell-input"
+        inputMode="decimal"
+        autoFocus
+        aria-label={label}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <span
+      className={`plan-num cell ${className}${manual ? ' manual' : ''}`}
+      role="button"
+      tabIndex={0}
+      title={editable ? 'Двічі натисніть, щоб змінити' : 'Розгорніть, щоб змінити пункти'}
+      aria-label={`${label}: ${value ? num(value) : 'немає'}`}
+      onDoubleClick={start}
+      onKeyDown={(e) => e.key === 'Enter' && start()}
+    >
+      {value ? num(value) : '—'}
+    </span>
+  );
 }
 
 function Tick({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
@@ -40,6 +105,65 @@ export function PlanView({ month }: { month: string }) {
   const toCopy = from ? copyPlanFrom(data, from, month, newId) : [];
   const monthName = (m: string) => formatMonth(m).replace(' р.', '');
   const expenseCats = data.categories.filter((c) => c.kind === 'expense');
+
+  const items = (data.plan ?? []).filter((p) => p.month === month);
+  const catName = (id: string) => data.categories.find((c) => c.id === id)?.name ?? '?';
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+  const [drag, setDrag] = useState<{ id: string; order: string[] } | null>(null);
+  const baseOrder = table.rows.map((r) => r.categoryId);
+  const rows = drag ? drag.order.map((id) => table.rows.find((r) => r.categoryId === id)!).filter(Boolean) : table.rows;
+
+  function startDrag(e: ReactPointerEvent<HTMLElement>, id: string) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDrag({ id, order: baseOrder });
+  }
+
+  function moveDrag(e: ReactPointerEvent<HTMLElement>) {
+    if (!drag) return;
+    const y = e.clientY;
+    const others = drag.order.filter((id) => id !== drag.id);
+    let index = others.length;
+    for (let k = 0; k < others.length; k++) {
+      const el = rowRefs.current.get(others[k]);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (y < r.top + r.height / 2) {
+        index = k;
+        break;
+      }
+    }
+    const next = [...others.slice(0, index), drag.id, ...others.slice(index)];
+    if (next.join() !== drag.order.join()) setDrag({ ...drag, order: next });
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    if (drag.order.join() !== baseOrder.join()) {
+      // Зберігаємо повний порядок: нові категорії з попереднього порядку лишаються в кінці.
+      const rest = (data.planOrder ?? []).filter((id) => !drag.order.includes(id));
+      dispatch({ type: 'planOrder/set', order: [...drag.order, ...rest] });
+    }
+    setDrag(null);
+  }
+
+  function assign(txId: string, itemId: string) {
+    const t = data.transactions.find((x) => x.id === txId);
+    if (!t) return;
+    const next = { ...t };
+    if (itemId) next.planItemId = itemId;
+    else delete next.planItemId;
+    dispatch({ type: 'transaction/upsert', transaction: next });
+  }
+
+  function savePlan(row: PlanRow, v: number | null) {
+    if (row.items.length === 1) {
+      if (v === null) dispatch({ type: 'plan/delete', id: row.items[0].item.id });
+      else dispatch({ type: 'plan/upsert', items: [{ ...row.items[0].item, amount: v }] });
+    } else if (row.items.length === 0 && v !== null) {
+      dispatch({ type: 'plan/upsert', items: [{ id: newId(), month, categoryId: row.categoryId, amount: v }] });
+    }
+  }
 
   const toggleOpen = (id: string) => {
     const next = new Set(open);
@@ -149,32 +273,57 @@ export function PlanView({ month }: { month: string }) {
               <Check size={14} aria-hidden />
             </span>
           </div>
-          {table.rows.map((row) => {
-            const expandable = row.items.length > 1 || (row.items.length === 1 && !!row.items[0].item.name);
+          {rows.map((row) => {
             const isOpen = open.has(row.categoryId);
             const over = row.plan > 0 && row.fact > row.plan;
+            const single = row.items.length === 0 || (row.items.length === 1 && !row.items[0].item.name);
             return (
-              <div key={row.categoryId} className={`plan-group${row.done ? ' done' : ''}`}>
+              <div
+                key={row.categoryId}
+                ref={(el) => {
+                  if (el) rowRefs.current.set(row.categoryId, el);
+                  else rowRefs.current.delete(row.categoryId);
+                }}
+                className={`plan-group${row.done ? ' done' : ''}${drag?.id === row.categoryId ? ' dragging' : ''}`}
+              >
                 <div className="plan-row cat" role="row">
-                  <button
-                    className="plan-name"
-                    onClick={() =>
-                      expandable
-                        ? toggleOpen(row.categoryId)
-                        : row.items[0]
-                          ? setDraft({ id: row.items[0].item.id, categoryId: row.categoryId, name: row.items[0].item.name ?? '', amount: centsToInput(row.items[0].item.amount), done: row.items[0].item.done })
-                          : setDraft({ categoryId: row.categoryId, name: '', amount: row.plan ? centsToInput(row.plan) : '' })
-                    }
-                    aria-expanded={expandable ? isOpen : undefined}
-                  >
-                    {expandable ? (isOpen ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />) : <span className="chev-space" />}
-                    <i className="dot" style={{ background: row.category?.color ?? '#a9b8a0' }} />
-                    <span className="plan-cat">{row.category?.name ?? 'Без категорії'}</span>
-                    {expandable && <span className="muted small count">{row.items.length}</span>}
-                    {row.plan === 0 && <span className="muted small"> поза планом</span>}
-                  </button>
-                  <span className="plan-num">{row.plan ? num(row.plan) : '—'}</span>
-                  <span className={`plan-num${over ? ' negative' : row.fact > 0 ? '' : ' muted'}`}>{row.fact ? num(row.fact) : '—'}</span>
+                  <div className="plan-name">
+                    <span
+                      className="drag-handle"
+                      aria-label={`Перетягнути «${row.category?.name ?? ''}»`}
+                      title="Затисніть і перетягніть"
+                      onPointerDown={(e) => startDrag(e, row.categoryId)}
+                      onPointerMove={moveDrag}
+                      onPointerUp={endDrag}
+                      onPointerCancel={() => setDrag(null)}
+                    >
+                      <GripVertical size={14} aria-hidden />
+                    </span>
+                    <button className="plan-open" onClick={() => toggleOpen(row.categoryId)} aria-expanded={isOpen}>
+                      {isOpen ? <ChevronDown size={15} aria-hidden /> : <ChevronRight size={15} aria-hidden />}
+                      <CategoryIcon category={row.category} size="xs" />
+                      <span className="plan-cat">{row.category?.name ?? 'Без категорії'}</span>
+                      {row.items.length > 1 || (row.items.length === 1 && row.items[0].item.name) ? (
+                        <span className="muted small count">{row.items.length}</span>
+                      ) : null}
+                      {row.plan === 0 && <span className="muted small unplanned"> поза планом</span>}
+                    </button>
+                  </div>
+                  <Cell
+                    value={row.plan}
+                    editable={single}
+                    label={`План: ${row.category?.name ?? ''}`}
+                    onSave={(v) => savePlan(row, v)}
+                    onLocked={() => toggleOpen(row.categoryId)}
+                  />
+                  <Cell
+                    value={row.fact}
+                    editable
+                    manual={row.manual}
+                    className={over ? 'negative' : row.fact > 0 ? '' : 'muted'}
+                    label={`Факт: ${row.category?.name ?? ''}`}
+                    onSave={(v) => dispatch({ type: 'planFact/set', month, categoryId: row.categoryId, amount: v, id: newId() })}
+                  />
                   <Tick on={row.done} onClick={() => setDone(row, !row.done)} label={`${row.category?.name ?? ''}: оплачено`} />
                 </div>
                 {row.plan > 0 && row.fact > 0 && (
@@ -182,27 +331,82 @@ export function PlanView({ month }: { month: string }) {
                     <i style={{ width: `${Math.min(100, (row.fact / row.plan) * 100)}%` }} className={over ? 'over' : ''} />
                   </div>
                 )}
-                {expandable &&
-                  isOpen &&
-                  row.items.map(({ item, fact }) => (
-                    <div key={item.id} className={`plan-row sub${item.done ? ' done' : ''}`} role="row">
-                      <button
-                        className="plan-name"
-                        onClick={() =>
-                          setDraft({ id: item.id, categoryId: item.categoryId, name: item.name ?? '', amount: centsToInput(item.amount), done: item.done })
-                        }
-                      >
-                        {item.name ?? 'Без назви'}
-                      </button>
-                      <span className="plan-num">{num(item.amount)}</span>
-                      <span className={`plan-num${fact ? '' : ' muted'}`}>{fact ? num(fact) : '—'}</span>
-                      <Tick on={!!item.done} onClick={() => dispatch({ type: 'plan/upsert', items: [{ ...item, done: !item.done }] })} label={`${item.name ?? ''}: оплачено`} />
-                    </div>
-                  ))}
-                {expandable && isOpen && (
-                  <button className="plan-add-sub" onClick={() => setDraft({ categoryId: row.categoryId, name: '', amount: '' })}>
-                    <Plus size={14} aria-hidden /> Додати в «{row.category?.name}»
-                  </button>
+                {isOpen &&
+                  row.items
+                    .filter(({ item }) => !single || item.name)
+                    .map(({ item, fact, manual }) => (
+                      <div key={item.id} className={`plan-row sub${item.done ? ' done' : ''}`} role="row">
+                        <button
+                          className="plan-name"
+                          onClick={() =>
+                            setDraft({ id: item.id, categoryId: item.categoryId, name: item.name ?? '', amount: centsToInput(item.amount), done: item.done })
+                          }
+                        >
+                          {item.name ?? 'Без назви'}
+                        </button>
+                        <Cell
+                          value={item.amount}
+                          editable
+                          label={`План: ${item.name ?? ''}`}
+                          onSave={(v) => v !== null && dispatch({ type: 'plan/upsert', items: [{ ...item, amount: v }] })}
+                        />
+                        <Cell
+                          value={fact ?? 0}
+                          editable
+                          manual={manual}
+                          className={fact ? '' : 'muted'}
+                          label={`Факт: ${item.name ?? ''}`}
+                          onSave={(v) => {
+                            const next = { ...item };
+                            if (v === null) delete next.fact;
+                            else next.fact = v;
+                            dispatch({ type: 'plan/upsert', items: [next] });
+                          }}
+                        />
+                        <Tick on={!!item.done} onClick={() => dispatch({ type: 'plan/upsert', items: [{ ...item, done: !item.done }] })} label={`${item.name ?? ''}: оплачено`} />
+                      </div>
+                    ))}
+                {isOpen && (
+                  <div className="plan-open-body">
+                    <button className="plan-add-sub" onClick={() => setDraft({ categoryId: row.categoryId, name: '', amount: '' })}>
+                      <Plus size={14} aria-hidden /> Додати пункт у «{row.category?.name ?? 'категорію'}»
+                    </button>
+                    {row.manual && (
+                      <p className="muted small">
+                        Факт поправлено вручну (з операцій — {num(row.autoFact)}).{' '}
+                        <button className="link-btn small" onClick={() => dispatch({ type: 'planFact/set', month, categoryId: row.categoryId, amount: null, id: '' })}>
+                          Повернути автоматичний
+                        </button>
+                      </p>
+                    )}
+                    {row.transactions.length > 0 && (
+                      <ul className="plan-txs">
+                        {row.transactions.slice(0, 30).map((t) => (
+                          <li key={t.id}>
+                            <span className="muted">{t.date.slice(8, 10)}.{t.date.slice(5, 7)}</span>
+                            <span className="plan-tx-note">{t.note || 'Без опису'}</span>
+                            <strong>{num(t.amount)}</strong>
+                            {!t.id.includes('#') && (
+                              <select
+                                className="plan-assign"
+                                value={t.planItemId && items.some((i) => i.id === t.planItemId) ? t.planItemId : ''}
+                                aria-label={`Віднести «${t.note ?? ''}» до пункту плану`}
+                                onChange={(e) => assign(t.id, e.target.value)}
+                              >
+                                <option value="">Своя категорія</option>
+                                {items.map((i) => (
+                                  <option key={i.id} value={i.id}>
+                                    → {catName(i.categoryId)}
+                                    {i.name ? ` · ${i.name}` : ''}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 )}
               </div>
             );
@@ -239,7 +443,7 @@ export function PlanView({ month }: { month: string }) {
         </div>
       )}
       <p className="muted small plan-hint">
-        Факт рахується з операцій за місяць. Для рядка з назвою (напр. «ЄП») — з операцій цієї категорії, в описі яких є ця назва.
+        Двічі натисніть на план чи факт, щоб змінити (порожнє — повернути автоматичний факт). Перетягніть ⠿, щоб змінити порядок. Розгорніть категорію, щоб віднести покупку до іншого пункту плану.
       </p>
     </section>
   );
