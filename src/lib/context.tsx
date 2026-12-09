@@ -4,6 +4,7 @@ import { fetchNbuRates, ratesAreStale } from './rates';
 import { loadData, reducer, saveData, type Action } from './store';
 import type { FinanceData } from './types';
 import { useSync, type SyncState } from './sync/useSync';
+import { useMonoAuto } from './monobank/useMono';
 
 interface FinanceContextValue {
   data: FinanceData;
@@ -32,6 +33,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     };
   }, [needsRates]);
   const sync = useSync(data, dispatch);
+  useMonoAuto(data, dispatch);
   return <FinanceContext.Provider value={{ data, dispatch, sync }}>{children}</FinanceContext.Provider>;
 }
 

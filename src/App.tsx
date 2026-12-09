@@ -36,7 +36,7 @@ export const TABS = [
 export type TabId = (typeof TABS)[number]['id'];
 
 export function App() {
-  const { data } = useFinance();
+  const { data, sync } = useFinance();
   const [tab, setTab] = useState<TabId>('overview');
   const [month, setMonth] = useState(() => monthOf(todayISO()));
   // Підвкладка (напр. «Цілі» на сторінці бюджетів) і лічильник для перемонтування сторінки при переході зі сповіщення.
@@ -49,7 +49,8 @@ export function App() {
   };
   const pageProps = { month, onMonthChange: setMonth, onNavigate: go, initialView: sub.view };
 
-  if (!data.onboarded && data.transactions.length === 0) return <Welcome />;
+  // Після входу в Google привітання не показуємо: дані вже є в хмарі або користувач налаштує їх сам.
+  if (!data.onboarded && data.transactions.length === 0 && !sync.user) return <Welcome />;
 
   return (
     <div className="app">

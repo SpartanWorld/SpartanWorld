@@ -1,6 +1,7 @@
 import type { Account, Budget, Category, ExchangeRates, FinanceData, Goal, Recurring, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
+import { applyMono, type MonoApply } from './monobank/importer';
 
 export const STORAGE_KEY = 'finance-app:v1';
 
@@ -72,6 +73,7 @@ export type Action =
   | { type: 'budget/set'; budget: Budget }
   | { type: 'budget/delete'; categoryId: string }
   | { type: 'transactions/import'; transactions: Transaction[] }
+  | ({ type: 'mono/apply' } & MonoApply)
   | { type: 'rates/set'; rates: ExchangeRates }
   | { type: 'recurring/upsert'; recurring: Recurring }
   | { type: 'recurring/delete'; id: string }
@@ -142,6 +144,8 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       };
     case 'transactions/import':
       return { ...state, transactions: [...state.transactions, ...action.transactions] };
+    case 'mono/apply':
+      return applyMono(state, action);
     case 'rates/set':
       return { ...state, rates: action.rates };
     case 'recurring/upsert':
