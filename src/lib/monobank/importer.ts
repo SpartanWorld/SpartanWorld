@@ -1,7 +1,8 @@
 import { categoryNameForMcc } from '../csvImport';
 import { accountBalance } from '../finance';
 import { applyRules } from '../rules';
-import type { Account, Category, CurrencyCode, FinanceData, Goal, Transaction } from '../types';
+import { pairOwnTransfers } from '../transfers';
+import type { Account, Category, CurrencyCode, ExchangeRates, FinanceData, Goal, Transaction } from '../types';
 import type { MonoAccount, MonoJar, MonoStatementItem } from './api';
 
 const CURRENCIES: Record<number, CurrencyCode> = { 980: 'UAH', 840: 'USD', 978: 'EUR' };
@@ -139,42 +140,13 @@ export function knownMonoIds(data: FinanceData): Set<string> {
 export function pairMonoTransfers(
   transactions: Transaction[],
   accounts: Account[],
+  rates?: ExchangeRates,
 ): { transactions: Transaction[]; removed: string[] } {
-  const monoAccounts = new Map(accounts.filter((a) => a.monoId).map((a) => [a.id, a]));
-  const isMono = (t: Transaction) => t.importKey?.startsWith('mono:') && !t.importKey.includes('+') && monoAccounts.has(t.accountId);
-  const incomes = transactions.filter((t) => t.type === 'income' && isMono(t));
-  if (incomes.length === 0) return { transactions, removed: [] };
-  const used = new Set<string>();
-  const replaced = new Map<string, Transaction>();
-  for (const exp of transactions) {
-    if (exp.type !== 'expense' || !isMono(exp)) continue;
-    const cur = monoAccounts.get(exp.accountId)!.currency;
-    const inc = incomes.find(
-      (i) =>
-        !used.has(i.id) &&
-        i.accountId !== exp.accountId &&
-        i.amount === exp.amount &&
-        i.date === exp.date &&
-        monoAccounts.get(i.accountId)!.currency === cur,
-    );
-    if (!inc) continue;
-    used.add(inc.id);
-    replaced.set(exp.id, {
-      id: exp.id,
-      type: 'transfer',
-      accountId: exp.accountId,
-      toAccountId: inc.accountId,
-      amount: exp.amount,
-      date: exp.date,
-      note: exp.note,
-      importKey: `${exp.importKey}+${inc.importKey!.slice(5)}`,
-    });
-  }
-  if (used.size === 0) return { transactions, removed: [] };
-  return {
-    transactions: transactions.filter((t) => !used.has(t.id)).map((t) => replaced.get(t.id) ?? t),
-    removed: [...used],
-  };
+  const monoAccounts = new Set(accounts.filter((a) => a.monoId).map((a) => a.id));
+  return pairOwnTransfers(transactions, accounts, {
+    rates,
+    eligible: (t) => !!t.importKey?.startsWith('mono:') && !t.importKey.includes('+') && monoAccounts.has(t.accountId),
+  });
 }
 
 /**
@@ -261,7 +233,7 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
     known.add(id);
     return true;
   });
-  const paired = pairMonoTransfers([...(migrated ?? state.transactions), ...fresh], accounts);
+  const paired = pairMonoTransfers([...(migrated ?? state.transactions), ...fresh], accounts, state.rates);
   const transactions = paired.transactions;
   if (action.balances) {
     accounts = accounts.map((a) => {
