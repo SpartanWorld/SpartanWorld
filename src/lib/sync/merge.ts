@@ -63,6 +63,7 @@ export function mergeData(preferred: FinanceData, other: FinanceData): FinanceDa
     assetValues: unionById(preferred.assetValues, other.assetValues, deleted),
     debts: unionById(preferred.debts, other.debts, deleted),
     debtPayments: unionById(preferred.debtPayments, other.debtPayments, deleted),
+    inflows: unionById(preferred.inflows, other.inflows, deleted),
     budgets: [
       ...preferred.budgets,
       ...other.budgets.filter((b) => !preferred.budgets.some((p) => p.categoryId === b.categoryId)),
@@ -83,6 +84,7 @@ export function hasUserContent(d: FinanceData): boolean {
     (d.plan?.length ?? 0) > 0 ||
     (d.assets?.length ?? 0) > 0 ||
     (d.debts?.length ?? 0) > 0 ||
+    (d.inflows?.length ?? 0) > 0 ||
     (d.recurring?.length ?? 0) > 0 ||
     d.budgets.length > 0 ||
     d.accounts.some((a) => a.initialBalance !== 0)

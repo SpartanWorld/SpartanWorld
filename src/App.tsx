@@ -72,7 +72,7 @@ export function App() {
           <SyncBadge onClick={() => go('settings')} />
           <NotificationBell
             onOpen={(target) =>
-              target === 'goals' ? go('budgets', 'goals') : go(target, target === 'transactions' ? 'recurring' : undefined)
+              target === 'goals' || target === 'inflows' ? go('budgets', target) : go(target, target === 'transactions' ? 'recurring' : undefined)
             }
           />
           <button className="icon-btn" aria-label="Мої дані" title="Мої дані" onClick={() => go('settings')}>

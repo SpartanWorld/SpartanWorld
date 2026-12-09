@@ -148,6 +148,26 @@ export interface ClientAlias {
   client: string;
 }
 
+/** Очікуване надходження від клієнта (вкладка «Надходження»), заповнюється вручну. */
+export interface Inflow {
+  id: string;
+  /** Місяць плану YYYY-MM. */
+  month: string;
+  client: string;
+  /** Дата плану: коли виставити рахунок / коли мають зайти гроші. */
+  date?: string;
+  /** План, у копійках валюти `currency`. */
+  amount: Cents;
+  currency: CurrencyCode;
+  /** Фактично отримано, копійки UAH. */
+  fact?: Cents;
+  paid?: boolean;
+  invoiced?: boolean;
+  source?: 'fop' | 'card';
+  categoryId?: string;
+  note?: string;
+}
+
 export type AssetKind = 'deposit' | 'bonds' | 'crypto' | 'stocks' | 'other';
 
 /** Актив капіталу: депозит, ОВДП, крипта тощо. */
@@ -229,6 +249,8 @@ export interface FinanceData {
   /** Борги і позики. */
   debts?: Debt[];
   debtPayments?: DebtPayment[];
+  /** Надходження від клієнтів (план/факт). */
+  inflows?: Inflow[];
   /** Користувач пройшов привітальний екран. */
   onboarded?: boolean;
   /** Id видалених записів, щоб синхронізація не повертала їх з іншого пристрою. */
