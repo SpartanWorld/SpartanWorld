@@ -1,9 +1,10 @@
 import { budgetProgress, expandSplits, monthOf, shiftMonth } from './finance';
 import { goalProgress } from './goals';
+import { inflowReminders, planUAH } from './inflows';
 import { upcoming } from './recurring';
 import type { FinanceData } from './types';
 
-export type NoticeTarget = 'budgets' | 'transactions' | 'goals';
+export type NoticeTarget = 'budgets' | 'transactions' | 'goals' | 'inflows';
 
 export interface Notice {
   id: string;
@@ -55,6 +56,28 @@ export function buildNotices(data: FinanceData, today: string, fmt: (cents: numb
       text: `${r.type === 'income' ? 'Очікується надходження' : 'Буде списано'} ${fmt(r.amount)}.`,
       target: 'transactions',
     });
+  }
+
+  for (const { inflow: x, kind, overdue } of inflowReminders(data, today)) {
+    const sum = fmt(planUAH(x, data) ?? x.amount);
+    const when = overdue === 0 ? 'сьогодні' : overdue === 1 ? 'з учора' : `уже ${overdue} дн.`;
+    notices.push(
+      kind === 'invoice'
+        ? {
+            id: `inflow-invoice-${x.id}`,
+            tone: overdue > 0 ? 'warn' : 'info',
+            title: `Виставити рахунок клієнту ${x.client}`,
+            text: `План ${sum}, ${when}. Позначте «Рахунок виставлено» у Надходженнях.`,
+            target: 'inflows',
+          }
+        : {
+            id: `inflow-await-${x.id}`,
+            tone: 'warn',
+            title: `${x.client} ще не оплатив`,
+            text: `Рахунок на ${sum}, від дати плану минуло ${overdue} дн.`,
+            target: 'inflows',
+          },
+    );
   }
 
   for (const g of data.goals ?? []) {

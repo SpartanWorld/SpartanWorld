@@ -2,7 +2,7 @@ import { newId } from './finance';
 import type { FinanceData } from './types';
 
 /** Файл з даними для додавання (не заміни): історія з таблиці тощо. */
-export type MergeFile = Partial<Pick<FinanceData, 'accounts' | 'categories' | 'transactions' | 'budgets' | 'plan'>> & {
+export type MergeFile = Partial<Pick<FinanceData, 'accounts' | 'categories' | 'transactions' | 'budgets' | 'plan' | 'inflows'>> & {
   kind: 'dh-merge';
   source?: string;
 };
@@ -48,6 +48,13 @@ export function mergeImport(state: FinanceData, file: MergeFile, makeId: () => s
       .filter((p) => !planIds.has(p.id) && !deleted.has(p.id))
       .map((p) => ({ ...p, categoryId: catMap.get(p.categoryId) ?? p.categoryId })),
   ];
+  const inflowIds = new Set((state.inflows ?? []).map((x) => x.id));
+  const inflows = [
+    ...(state.inflows ?? []),
+    ...(file.inflows ?? [])
+      .filter((x) => !inflowIds.has(x.id) && !deleted.has(x.id))
+      .map((x) => (x.categoryId ? { ...x, categoryId: catMap.get(x.categoryId) ?? x.categoryId } : x)),
+  ];
   // Імпортований рахунок, якого ще не було, отримує всі свої операції з файлу, тож його баланс як у файлі.
-  return { ...state, categories, accounts, transactions: [...state.transactions, ...fresh], budgets, plan, onboarded: true };
+  return { ...state, categories, accounts, transactions: [...state.transactions, ...fresh], budgets, plan, inflows, onboarded: true };
 }

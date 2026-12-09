@@ -616,3 +616,28 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .cat-row-btn { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .cat-txs { list-style: none; margin: 0 0 8px 44px; padding: 0; display: grid; gap: 4px; font-size: 0.88rem; }
 .cat-txs li { display: flex; gap: 10px; align-items: center; min-width: 0; }
+
+/* Надходження */
+.inflow-open { flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 0; }
+.inflow-client { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.inflow-meta { display: flex; gap: 6px; align-items: center; font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+.inflow-meta.late { color: var(--red, #b5483f); font-weight: 700; }
+.inflow-meta i { font-style: normal; background: var(--surface-2); border-radius: 6px; padding: 0 6px; display: inline-flex; align-items: center; gap: 3px; color: var(--muted); font-weight: 600; }
+.inflow-meta i.ok { color: var(--primary); }
+.inflow-table .plan-head, .inflow-table .plan-row { grid-template-columns: minmax(0, 1fr) 72px 72px 30px; }
+.inflow-table .plan-row { min-height: 46px; }
+.inline-pair { display: flex; gap: 6px; }
+.inline-pair input { flex: 1; min-width: 0; }
+.inline-pair select { width: 64px; flex: none; }
+.inflow-flags { display: flex; gap: 18px; flex-wrap: wrap; }
+.inflow-flags label.check { display: flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: var(--text); }
+.inflow-flags input { width: 18px; height: 18px; }
+.inflow-clients { list-style: none; margin: 0; padding: 0; display: grid; }
+.inflow-clients li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.inflow-clients li:last-child { border-bottom: 0; }
+.inflow-clients strong { font-variant-numeric: tabular-nums; }
+.inflow-form .actions .danger { margin-right: auto; }
+.toggle { overflow-x: auto; scrollbar-width: none; grid-auto-columns: minmax(max-content, 1fr); }
+.toggle::-webkit-scrollbar { display: none; }
+.toggle button { white-space: nowrap; }
+@media (max-width: 420px) { .toggle button { padding: 9px 10px; font-size: 0.92rem; } }

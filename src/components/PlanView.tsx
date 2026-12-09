@@ -21,7 +21,7 @@ interface Draft {
 }
 
 /** Число в таблиці; подвійний клік (або Enter) — редагування. Порожнє значення — скинути. */
-function Cell({
+export function Cell({
   value,
   editable,
   manual,
@@ -84,7 +84,7 @@ function Cell({
   );
 }
 
-function Tick({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+export function Tick({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
   return (
     <button className={`tick${on ? ' on' : ''}`} role="checkbox" aria-checked={on} aria-label={label} onClick={onClick}>
       {on && <Check aria-hidden size={14} strokeWidth={3} />}

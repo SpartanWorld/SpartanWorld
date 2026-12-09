@@ -2,6 +2,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PageProps } from '../App';
 import { MonthPicker } from '../components/MonthPicker';
+import { InflowsView } from '../components/InflowsView';
 import { GoalsView } from '../components/GoalsView';
 import { PlanView } from '../components/PlanView';
 import { TaxView } from '../components/TaxView';
@@ -63,11 +64,11 @@ export function BudgetCard({
   );
 }
 
-type View = 'plan' | 'taxes' | 'limits' | 'goals';
+type View = 'plan' | 'inflows' | 'taxes' | 'limits' | 'goals';
 
 export function BudgetsPage(props: PageProps) {
   const [view, setView] = useState<View>(
-    props.initialView === 'goals' || props.initialView === 'limits' || props.initialView === 'taxes' ? props.initialView : 'plan',
+    props.initialView === 'goals' || props.initialView === 'limits' || props.initialView === 'taxes' || props.initialView === 'inflows' ? props.initialView : 'plan',
   );
   return (
     <div className="stack">
@@ -79,6 +80,7 @@ export function BudgetsPage(props: PageProps) {
         onChange={setView}
         options={[
           ['plan', 'План'],
+          ['inflows', 'Надходження'],
           ['taxes', 'Податки'],
           ['limits', 'Ліміти'],
           ['goals', 'Цілі'],
@@ -86,6 +88,8 @@ export function BudgetsPage(props: PageProps) {
       />
       {view === 'plan' ? (
         <PlanView month={props.month} />
+      ) : view === 'inflows' ? (
+        <InflowsView month={props.month} />
       ) : view === 'taxes' ? (
         <TaxView month={props.month} />
       ) : view === 'limits' ? <BudgetsView month={props.month} /> : <GoalsView />}

@@ -235,7 +235,9 @@ function BackupSection() {
       const parsed: unknown = JSON.parse(await file.text());
       if (isMergeFile(parsed)) {
         const n = parsed.transactions?.length ?? 0;
-        if (confirm(`Додати ${txCount(n)} з «${parsed.source ?? file.name}» до ваших даних? Нічого не буде замінено.`)) {
+        const inflows = parsed.inflows?.length ?? 0;
+        const what = [n || !inflows ? txCount(n) : '', inflows ? `${inflows} надходжень` : ''].filter(Boolean).join(' і ');
+        if (confirm(`Додати ${what} з «${parsed.source ?? file.name}» до ваших даних? Нічого не буде замінено.`)) {
           dispatch({ type: 'data/merge', file: parsed });
           setMessage(`Готово: дані з «${parsed.source ?? file.name}» додано.`);
         }

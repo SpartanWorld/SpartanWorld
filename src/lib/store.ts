@@ -1,9 +1,10 @@
-import type { Cents, PlanFact, Account, Asset, AssetValue, Debt, DebtPayment, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, PlanItem, Recurring, TaxSettings, Transaction } from './types';
+import type { Cents, PlanFact, Account, Asset, AssetValue, Debt, DebtPayment, Budget, Category, CategoryRule, ClientAlias, ExchangeRates, FinanceData, Goal, Inflow, PlanItem, Recurring, TaxSettings, Transaction } from './types';
 
 import { applyRecurring } from './recurring';
 import { applyMono, type MonoApply } from './monobank/importer';
 import { mergeImport, type MergeFile } from './mergeImport';
 import { applyRules } from './rules';
+import { copyInflows } from './inflows';
 
 export const STORAGE_KEY = 'finance-app:v1';
 
@@ -103,6 +104,9 @@ export type Action =
   | { type: 'goal/upsert'; goal: Goal }
   | { type: 'goal/delete'; id: string }
   | { type: 'goal/contribute'; id: string; amount: number }
+  | { type: 'inflow/upsert'; inflow: Inflow }
+  | { type: 'inflow/delete'; id: string }
+  | { type: 'inflows/copy'; from: string; to: string; ids: string[] }
   | { type: 'onboarding/finish'; balances?: Record<string, number> };
 
 function upsert<T extends { id: string }>(items: T[], item: T): T[] {
@@ -204,6 +208,12 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
         deleted: [...new Set([...(state.deleted ?? []), action.id, ...pays])],
       };
     }
+    case 'inflow/upsert':
+      return { ...state, inflows: upsert(state.inflows ?? [], action.inflow) };
+    case 'inflow/delete':
+      return { ...state, inflows: (state.inflows ?? []).filter((x) => x.id !== action.id), deleted: tomb(state, action.id) };
+    case 'inflows/copy':
+      return { ...state, inflows: [...(state.inflows ?? []), ...copyInflows(state.inflows ?? [], action.from, action.to, action.ids)] };
     case 'debtPayment/upsert':
       return { ...state, debtPayments: upsert(state.debtPayments ?? [], action.payment) };
     case 'debtPayment/delete':
