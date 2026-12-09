@@ -1,0 +1,179 @@
+import { Pencil, Trash2 } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import type { PageProps } from '../App';
+import { MonthPicker } from '../components/MonthPicker';
+import { GoalsView } from '../components/GoalsView';
+import { Empty, PageHeader, PrimaryAction, ProgressBar, Tabs } from '../components/ui';
+import { useFinance } from '../lib/context';
+import { budgetProgress, centsToInput, formatMoney, parseAmount, type BudgetProgress } from '../lib/finance';
+import { CategoryIcon } from '../lib/icons';
+
+function amountNoSymbol(cents: number) {
+  return formatMoney(cents).replace(/\s?₴$/, '');
+}
+
+export function BudgetCard({
+  progress,
+  onEdit,
+  onDelete,
+}: {
+  progress: BudgetProgress;
+  onEdit?: () => void;
+  onDelete?: () => void;
+}) {
+  const { category, spent, budget, remaining, ratio } = progress;
+  const over = ratio > 1;
+  return (
+    <article className={over ? 'budget-card over' : 'budget-card'}>
+      <CategoryIcon category={category} size="lg" />
+      <div className="budget-body">
+        <div className="budget-top">
+          <h3>{category?.name ?? '?'}</h3>
+          <div className="budget-amount">
+            {amountNoSymbol(spent)} <span className="muted">/ {formatMoney(budget.limit)}</span>
+          </div>
+        </div>
+        <div className="budget-bar">
+          <ProgressBar ratio={ratio} tone={over ? 'over' : 'ok'} />
+          <span className="pct">{Number.isFinite(ratio) ? Math.round(ratio * 100) : '∞'} %</span>
+        </div>
+        <div className="budget-foot">
+          <span className={over ? 'negative' : 'muted'}>
+            {over ? `Перевищено на ${formatMoney(-remaining)}` : `Залишок ${formatMoney(remaining)}`}
+          </span>
+          {(onEdit || onDelete) && (
+            <span className="row-actions">
+              {onEdit && (
+                <button className="icon-btn sm" aria-label="Змінити ліміт" onClick={onEdit}>
+                  <Pencil />
+                </button>
+              )}
+              {onDelete && (
+                <button className="icon-btn sm danger" aria-label="Видалити бюджет" onClick={onDelete}>
+                  <Trash2 />
+                </button>
+              )}
+            </span>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function BudgetsPage(props: PageProps) {
+  const [view, setView] = useState<'budgets' | 'goals'>(props.initialView === 'goals' ? 'goals' : 'budgets');
+  return (
+    <div className="stack">
+      <PageHeader title={view === 'budgets' ? 'Бюджети' : 'Цілі'}>
+        {view === 'budgets' && <MonthPicker month={props.month} onChange={props.onMonthChange} />}
+      </PageHeader>
+      <Tabs
+        value={view}
+        onChange={setView}
+        options={[
+          ['budgets', 'Бюджети'],
+          ['goals', 'Цілі заощаджень'],
+        ]}
+      />
+      {view === 'budgets' ? <BudgetsView month={props.month} /> : <GoalsView />}
+    </div>
+  );
+}
+
+function BudgetsView({ month }: { month: string }) {
+  const { data, dispatch } = useFinance();
+  const progress = budgetProgress(data, month).sort((a, b) => b.ratio - a.ratio);
+  const [form, setForm] = useState<{ categoryId: string; limit: string; editing: boolean } | null>(null);
+  const [error, setError] = useState('');
+
+  const free = data.categories.filter(
+    (c) => c.kind === 'expense' && (!data.budgets.some((b) => b.categoryId === c.id) || c.id === form?.categoryId),
+  );
+
+  function openNew() {
+    setError('');
+    const first = data.categories.find((c) => c.kind === 'expense' && !data.budgets.some((b) => b.categoryId === c.id));
+    setForm({ categoryId: first?.id ?? '', limit: '', editing: false });
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!form) return;
+    const cents = parseAmount(form.limit);
+    if (!form.categoryId) return setError('Оберіть категорію.');
+    if (cents === null || cents <= 0) return setError('Вкажіть ліміт більший за нуль.');
+    dispatch({ type: 'budget/set', budget: { categoryId: form.categoryId, limit: cents } });
+    setForm(null);
+  }
+
+  return (
+    <>
+      {form ? (
+        <form className="card form" onSubmit={submit}>
+          <h2>{form.editing ? 'Змінити ліміт' : 'Новий бюджет'}</h2>
+          <div className="grid">
+            <label>
+              Категорія
+              <select
+                value={form.categoryId}
+                disabled={form.editing}
+                onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+              >
+                {free.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Ліміт на місяць, ₴
+              <input
+                inputMode="decimal"
+                autoFocus
+                value={form.limit}
+                onChange={(e) => setForm({ ...form, limit: e.target.value })}
+                placeholder="0"
+              />
+            </label>
+          </div>
+          {error && <p className="error">{error}</p>}
+          <div className="actions">
+            <button type="button" className="btn ghost" onClick={() => setForm(null)}>
+              Скасувати
+            </button>
+            <button type="submit" className="btn">
+              Зберегти
+            </button>
+          </div>
+        </form>
+      ) : (
+        free.length > 0 && <PrimaryAction label="Новий бюджет" onClick={openNew} />
+      )}
+
+      {progress.length === 0 && !form && (
+        <Empty>Бюджетів ще немає. Задайте місячний ліміт на категорію, щоб бачити, скільки лишилось.</Empty>
+      )}
+      <div className="budget-list">
+        {progress.map((p) => (
+          <BudgetCard
+            key={p.budget.categoryId}
+            progress={p}
+            onEdit={() => {
+              setError('');
+              setForm({ categoryId: p.budget.categoryId, limit: centsToInput(p.budget.limit), editing: true });
+            }}
+            onDelete={() => {
+              if (confirm(`Видалити бюджет «${p.category?.name ?? ''}»?`))
+                dispatch({ type: 'budget/delete', categoryId: p.budget.categoryId });
+            }}
+          />
+        ))}
+      </div>
+      {progress.length > 0 && (
+        <p className="muted small center">Ліміт діє щомісяця. Враховуються витрати з гривневих рахунків.</p>
+      )}
+    </>
+  );
+}

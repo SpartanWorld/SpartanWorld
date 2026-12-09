@@ -1,0 +1,159 @@
+import type { Account, Budget, Category, ExchangeRates, FinanceData, Goal, Recurring, Transaction } from './types';
+
+import { newId } from './finance';
+import { applyRecurring } from './recurring';
+
+export const STORAGE_KEY = 'finance-app:v1';
+
+const DEFAULT_CATEGORIES: Array<Omit<Category, 'id'>> = [
+  { name: 'Продукти', kind: 'expense', color: '#2f5d3a', icon: 'cart' },
+  { name: 'Кафе та ресторани', kind: 'expense', color: '#6b8f5e', icon: 'food' },
+  { name: 'Транспорт', kind: 'expense', color: '#8fae84', icon: 'bus' },
+  { name: 'Житло та комуналка', kind: 'expense', color: '#b5483f', icon: 'home' },
+  { name: "Здоров'я", kind: 'expense', color: '#c98b6b', icon: 'health' },
+  { name: 'Розваги', kind: 'expense', color: '#d4a84f', icon: 'film' },
+  { name: 'Одяг', kind: 'expense', color: '#7c6a9a', icon: 'shirt' },
+  { name: "Зв'язок та підписки", kind: 'expense', color: '#4f7b8a', icon: 'phone' },
+  { name: 'Інше', kind: 'expense', color: '#a9b8a0', icon: 'other' },
+  { name: 'Зарплата', kind: 'income', color: '#2e7d46', icon: 'work' },
+  { name: 'Підробіток', kind: 'income', color: '#55a630', icon: 'cash' },
+  { name: 'Інші доходи', kind: 'income', color: '#80b918', icon: 'gift' },
+];
+
+export function createInitialData(): FinanceData {
+  return {
+    version: 1,
+    accounts: [
+      { id: 'cash', name: 'Готівка', currency: 'UAH', initialBalance: 0 },
+      { id: 'card', name: 'Картка', currency: 'UAH', initialBalance: 0 },
+    ],
+    categories: DEFAULT_CATEGORIES.map((c, i) => ({ ...c, id: `cat-${i + 1}` })),
+    transactions: [],
+    budgets: [],
+  };
+}
+
+export function isFinanceData(value: unknown): value is FinanceData {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    v.version === 1 &&
+    Array.isArray(v.accounts) &&
+    Array.isArray(v.categories) &&
+    Array.isArray(v.transactions) &&
+    Array.isArray(v.budgets)
+  );
+}
+
+export function loadData(storage: Storage = localStorage): FinanceData {
+  try {
+    const raw = storage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (isFinanceData(parsed)) return parsed;
+    }
+  } catch {
+    // Пошкоджені дані: починаємо з чистого аркуша, але не перезаписуємо їх, доки користувач щось не змінить.
+  }
+  return createInitialData();
+}
+
+export function saveData(data: FinanceData, storage: Storage = localStorage): void {
+  storage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+export type Action =
+  | { type: 'replace'; data: FinanceData }
+  | { type: 'account/upsert'; account: Account }
+  | { type: 'account/delete'; id: string }
+  | { type: 'category/upsert'; category: Category }
+  | { type: 'category/delete'; id: string }
+  | { type: 'transaction/upsert'; transaction: Transaction }
+  | { type: 'transaction/delete'; id: string }
+  | { type: 'budget/set'; budget: Budget }
+  | { type: 'budget/delete'; categoryId: string }
+  | { type: 'transactions/import'; transactions: Transaction[] }
+  | { type: 'rates/set'; rates: ExchangeRates }
+  | { type: 'recurring/upsert'; recurring: Recurring }
+  | { type: 'recurring/delete'; id: string }
+  | { type: 'recurring/apply'; today: string }
+  | { type: 'goal/upsert'; goal: Goal }
+  | { type: 'goal/delete'; id: string }
+  | { type: 'goal/contribute'; id: string; amount: number }
+  | { type: 'onboarding/finish'; balances?: Record<string, number> };
+
+function upsert<T extends { id: string }>(items: T[], item: T): T[] {
+  const i = items.findIndex((x) => x.id === item.id);
+  if (i === -1) return [...items, item];
+  const copy = items.slice();
+  copy[i] = item;
+  return copy;
+}
+
+export function reducer(state: FinanceData, action: Action): FinanceData {
+  switch (action.type) {
+    case 'replace':
+      return action.data;
+    case 'account/upsert':
+      return { ...state, accounts: upsert(state.accounts, action.account) };
+    case 'account/delete':
+      // Рахунок з транзакціями не видаляємо (UI пропонує архівувати).
+      if (state.transactions.some((t) => t.accountId === action.id || t.toAccountId === action.id))
+        return state;
+      return { ...state, accounts: state.accounts.filter((a) => a.id !== action.id) };
+    case 'category/upsert':
+      return { ...state, categories: upsert(state.categories, action.category) };
+    case 'category/delete':
+      return {
+        ...state,
+        categories: state.categories.filter((c) => c.id !== action.id),
+        // Транзакції лишаються, але стають "без категорії".
+        transactions: state.transactions.map((t) =>
+          t.categoryId === action.id ? { ...t, categoryId: undefined } : t,
+        ),
+        budgets: state.budgets.filter((b) => b.categoryId !== action.id),
+      };
+    case 'transaction/upsert':
+      return { ...state, transactions: upsert(state.transactions, action.transaction) };
+    case 'transaction/delete':
+      return { ...state, transactions: state.transactions.filter((t) => t.id !== action.id) };
+    case 'budget/set': {
+      const others = state.budgets.filter((b) => b.categoryId !== action.budget.categoryId);
+      return { ...state, budgets: [...others, action.budget] };
+    }
+    case 'budget/delete':
+      return { ...state, budgets: state.budgets.filter((b) => b.categoryId !== action.categoryId) };
+    case 'transactions/import':
+      return { ...state, transactions: [...state.transactions, ...action.transactions] };
+    case 'rates/set':
+      return { ...state, rates: action.rates };
+    case 'recurring/upsert':
+      return { ...state, recurring: upsert(state.recurring ?? [], action.recurring) };
+    case 'recurring/delete':
+      return { ...state, recurring: (state.recurring ?? []).filter((r) => r.id !== action.id) };
+    case 'recurring/apply': {
+      const { transactions, recurring } = applyRecurring(state.recurring ?? [], action.today, newId);
+      if (transactions.length === 0) return state;
+      return { ...state, recurring, transactions: [...state.transactions, ...transactions] };
+    }
+    case 'onboarding/finish':
+      return {
+        ...state,
+        onboarded: true,
+        accounts: state.accounts.map((a) =>
+          action.balances?.[a.id] !== undefined ? { ...a, initialBalance: action.balances[a.id] } : a,
+        ),
+      };
+    case 'goal/upsert':
+      return { ...state, goals: upsert(state.goals ?? [], action.goal) };
+    case 'goal/delete':
+      return { ...state, goals: (state.goals ?? []).filter((g) => g.id !== action.id) };
+    case 'goal/contribute':
+      return {
+        ...state,
+        goals: (state.goals ?? []).map((g) =>
+          g.id === action.id ? { ...g, saved: Math.max(0, g.saved + action.amount) } : g,
+        ),
+      };
+  }
+}

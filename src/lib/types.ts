@@ -1,0 +1,102 @@
+/** Суми зберігаються в копійках (цілі числа), щоб уникнути похибок з плаваючою комою. */
+export type Cents = number;
+
+export type CurrencyCode = 'UAH' | 'USD' | 'EUR';
+
+export interface Account {
+  id: string;
+  name: string;
+  currency: CurrencyCode;
+  initialBalance: Cents;
+  archived?: boolean;
+}
+
+export type CategoryKind = 'income' | 'expense';
+
+export interface Category {
+  id: string;
+  name: string;
+  kind: CategoryKind;
+  color: string;
+  /** Назва іконки з набору в src/lib/icons.tsx */
+  icon?: string;
+}
+
+export type TransactionType = 'income' | 'expense' | 'transfer';
+
+export interface Transaction {
+  id: string;
+  type: TransactionType;
+  accountId: string;
+  /** Лише для переказів: рахунок-отримувач. */
+  toAccountId?: string;
+  /** Лише для переказів між рахунками з різною валютою: сума зарахування. */
+  toAmount?: Cents;
+  amount: Cents;
+  /** Для доходів/витрат. */
+  categoryId?: string;
+  /** Дата у форматі YYYY-MM-DD. */
+  date: string;
+  note?: string;
+  /** Ключ для пропуску дублікатів при повторному імпорті виписки. */
+  importKey?: string;
+  /** Якщо створено з регулярного платежу. */
+  recurringId?: string;
+}
+
+/** Щомісячний ліміт витрат за категорією. */
+export interface Budget {
+  categoryId: string;
+  limit: Cents;
+}
+
+/** Курси НБУ: скільки гривень коштує 1 одиниця валюти. */
+export interface ExchangeRates {
+  USD: number;
+  EUR: number;
+  /** Дата курсу YYYY-MM-DD. */
+  date: string;
+  source: 'nbu' | 'manual';
+}
+
+/** Щомісячний регулярний платіж або дохід (підписка, оренда, зарплата). */
+export interface Recurring {
+  id: string;
+  type: 'income' | 'expense';
+  accountId: string;
+  categoryId?: string;
+  amount: Cents;
+  note: string;
+  /** День місяця 1..31; якщо в місяці менше днів — останній день. */
+  day: number;
+  /** Перший місяць дії, YYYY-MM. */
+  startMonth: string;
+  /** Останній місяць, за який операцію вже створено, YYYY-MM. */
+  lastApplied?: string;
+  paused?: boolean;
+}
+
+/** Ціль заощаджень. */
+export interface Goal {
+  id: string;
+  name: string;
+  target: Cents;
+  saved: Cents;
+  /** Бажана дата досягнення, YYYY-MM (необовʼязково). */
+  deadline?: string;
+  icon?: string;
+  color: string;
+}
+
+export interface FinanceData {
+  version: 1;
+  accounts: Account[];
+  categories: Category[];
+  transactions: Transaction[];
+  budgets: Budget[];
+  rates?: ExchangeRates;
+  recurring?: Recurring[];
+  goals?: Goal[];
+  /** Користувач пройшов привітальний екран. */
+  onboarded?: boolean;
+}

@@ -1,0 +1,39 @@
+import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
+import { todayISO } from './finance';
+import { fetchNbuRates, ratesAreStale } from './rates';
+import { loadData, reducer, saveData, type Action } from './store';
+import type { FinanceData } from './types';
+
+interface FinanceContextValue {
+  data: FinanceData;
+  dispatch: (action: Action) => void;
+}
+
+const FinanceContext = createContext<FinanceContextValue | null>(null);
+
+export function FinanceProvider({ children }: { children: ReactNode }) {
+  const [data, dispatch] = useReducer(reducer, undefined, () => loadData());
+  useEffect(() => saveData(data), [data]);
+  // Створюємо операції для регулярних платежів, дата яких настала.
+  useEffect(() => dispatch({ type: 'recurring/apply', today: todayISO() }), [data.recurring]);
+  // Тихо оновлюємо курси НБУ раз на день, якщо є валютні рахунки і курс не введено вручну.
+  const needsRates =
+    data.accounts.some((a) => a.currency !== 'UAH') && ratesAreStale(data.rates, todayISO());
+  useEffect(() => {
+    if (!needsRates) return;
+    let cancelled = false;
+    fetchNbuRates()
+      .then((rates) => !cancelled && dispatch({ type: 'rates/set', rates }))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [needsRates]);
+  return <FinanceContext.Provider value={{ data, dispatch }}>{children}</FinanceContext.Provider>;
+}
+
+export function useFinance(): FinanceContextValue {
+  const ctx = useContext(FinanceContext);
+  if (!ctx) throw new Error('useFinance must be used inside FinanceProvider');
+  return ctx;
+}
