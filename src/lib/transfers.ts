@@ -87,26 +87,65 @@ export function pairOwnTransfers(
   };
 }
 
-/** Зняття з банки Monobank: «З банки «Відпустка»», «Із банки…». */
-const JAR_OUT = /(^|[\s«"'(])(з|із)\s+банки/i;
+/** Банки Monobank: «З банки «Відпустка»», «Часткове зняття з банки», «Із банки», «банок». */
+const JAR = /(^|[^а-яіїєґa-z])(банк[иуа]|банок)([^а-яіїєґa-z]|$)/i;
+/** Скасування / повернення покупки. */
+const REFUND = /(скасув|повернен|відмін|refund|cancel|reversal|chargeback)/i;
 
-/** Чи схожий дохід з банку на переказ своїх коштів (з банки або з іншої своєї картки). */
+const merchant = (note?: string) =>
+  (note ?? '')
+    .split('·')[0]
+    .toLowerCase()
+    .replace(/(скасування|повернення|відміна|refund|cancel\S*|reversal)[.:\s]*/gi, '')
+    .replace(/[^а-яіїєґa-z0-9]+/gi, ' ')
+    .trim();
+
+/** Чи схожий дохід на переказ своїх коштів (з банки, з іншої своєї картки) або скасування покупки. */
 export function looksInternalIncome(t: Transaction): boolean {
-  if (t.type !== 'income' || !t.importKey?.startsWith('mono:')) return false;
+  if (t.type !== 'income') return false;
   const note = t.note ?? '';
-  return JAR_OUT.test(note) || OWN_WORDS.test(note);
+  if (JAR.test(note) || REFUND.test(note)) return true;
+  return !!t.importKey?.startsWith('mono:') && OWN_WORDS.test(note);
 }
 
+const days = (a: string, b: string) => (Date.parse(a) - Date.parse(b)) / DAY;
+
 /**
- * Позначає банківські доходи-перекази своїх коштів як `internal`. Не чіпає операції,
- * де користувач уже вирішив сам (`internal: false`). Повертає null, якщо нічого не змінилось.
+ * Позначає як `internal` (не дохід і не витрата): зняття з банок, перекази своїх, скасування й
+ * повернення покупок. Повернення шукає й саму покупку (той самий рахунок і сума, той самий
+ * продавець, до 60 днів раніше) — повністю повернена покупка теж не рахується витратою.
+ * Не чіпає операції, де користувач уже вирішив сам (`internal` задано). Повертає null, якщо змін немає.
  */
 export function flagInternal(transactions: Transaction[]): Transaction[] | null {
-  let changed = false;
-  const out = transactions.map((t) => {
-    if (t.internal !== undefined || !looksInternalIncome(t)) return t;
-    changed = true;
-    return { ...t, internal: true };
-  });
-  return changed ? out : null;
+  const flag = new Set<string>();
+  const expenses = transactions.filter((t) => t.type === 'expense');
+  const usedExp = new Set(expenses.filter((e) => e.refundOf).map((e) => e.refundOf as string));
+  const pairs = new Map<string, string>();
+  for (const t of transactions) {
+    if (t.type !== 'income' || t.internal !== undefined) continue;
+    const m = merchant(t.note);
+    const orig = m
+      ? expenses.find(
+          (e) =>
+            !usedExp.has(e.id) &&
+            e.accountId === t.accountId &&
+            e.amount === t.amount &&
+            days(t.date, e.date) >= 0 &&
+            days(t.date, e.date) <= 60 &&
+            merchant(e.note) === m,
+        )
+      : undefined;
+    if (orig) {
+      usedExp.add(orig.id);
+      flag.add(t.id);
+      if (orig.internal === undefined) {
+        flag.add(orig.id);
+        pairs.set(orig.id, t.id);
+      }
+    } else if (looksInternalIncome(t)) flag.add(t.id);
+  }
+  if (!flag.size) return null;
+  return transactions.map((t) =>
+    flag.has(t.id) ? { ...t, internal: true, ...(pairs.has(t.id) ? { refundOf: pairs.get(t.id) } : {}) } : t,
+  );
 }

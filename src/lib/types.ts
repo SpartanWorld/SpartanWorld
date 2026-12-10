@@ -60,6 +60,8 @@ export interface Transaction {
   planItemId?: string;
   /** Переказ своїх коштів (з банки, з іншої своєї картки): не рахується ні доходом, ні витратою. */
   internal?: boolean;
+  /** Покупка, яку повністю повернули: id операції-повернення. */
+  refundOf?: string;
   /** Розбивка на кілька категорій; суми в сумі дорівнюють amount. */
   splits?: TransactionSplit[];
 }
