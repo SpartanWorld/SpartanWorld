@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Plus, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Copy, GripVertical, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useFinance } from '../lib/context';
 import { centsToInput, formatMonth, newId, parseAmount } from '../lib/finance';
@@ -8,6 +8,7 @@ import type { PlanItem } from '../lib/types';
 import { CategoryIcon } from '../lib/icons';
 import { Empty } from './ui';
 import { CategorySelect } from './AddableSelect';
+import { InlineText } from './InlineText';
 
 /** 12 345,6 ₴ → «12 346» (без символу, щоб таблиця була вузькою). */
 function num(cents: number) {
@@ -158,6 +159,15 @@ export function PlanView({ month }: { month: string }) {
     const next = { ...t };
     if (itemId) next.planItemId = itemId;
     else delete next.planItemId;
+    dispatch({ type: 'transaction/upsert', transaction: next });
+  }
+
+  function renameTx(txId: string, note: string) {
+    const t = data.transactions.find((x) => x.id === txId);
+    if (!t) return;
+    const next = { ...t };
+    if (note) next.note = note;
+    else delete next.note;
     dispatch({ type: 'transaction/upsert', transaction: next });
   }
 
@@ -354,14 +364,28 @@ export function PlanView({ month }: { month: string }) {
                     .filter(({ item }) => !single || item.name)
                     .map(({ item, fact, manual }) => (
                       <div key={item.id} className={`plan-row sub${item.done ? ' done' : ''}`} role="row">
-                        <button
-                          className="plan-name"
-                          onClick={() =>
-                            setDraft({ id: item.id, categoryId: item.categoryId, name: item.name ?? '', amount: centsToInput(item.amount), done: item.done })
-                          }
-                        >
-                          {item.name ?? 'Без назви'}
-                        </button>
+                        <span className="plan-name">
+                          <InlineText
+                            value={item.name ?? ''}
+                            label={`Назва пункту ${item.name ?? ''}`}
+                            onSave={(name) => {
+                              const next = { ...item };
+                              if (name) next.name = name;
+                              else delete next.name;
+                              dispatch({ type: 'plan/upsert', items: [next] });
+                            }}
+                          />
+                          <button
+                            className="icon-btn xs"
+                            aria-label="Змінити пункт"
+                            title="Змінити пункт або перенести в іншу категорію"
+                            onClick={() =>
+                              setDraft({ id: item.id, categoryId: item.categoryId, name: item.name ?? '', amount: centsToInput(item.amount), done: item.done })
+                            }
+                          >
+                            <Pencil aria-hidden size={13} />
+                          </button>
+                        </span>
                         <Cell
                           value={item.amount}
                           editable
@@ -402,16 +426,27 @@ export function PlanView({ month }: { month: string }) {
                         {row.transactions.slice(0, 30).map((t) => (
                           <li key={t.id}>
                             <span className="muted">{t.date.slice(8, 10)}.{t.date.slice(5, 7)}</span>
-                            <span className="plan-tx-note">{t.note || 'Без опису'}</span>
+                            {t.id.includes('#') ? (
+                              <span className="plan-tx-note">{t.note || 'Без опису'}</span>
+                            ) : (
+                              <InlineText
+                                className="plan-tx-note"
+                                value={t.note ?? ''}
+                                placeholder="Без опису"
+                                label={`Опис операції ${t.note ?? ''}`}
+                                onSave={(note) => renameTx(t.id, note)}
+                              />
+                            )}
                             <strong>{num(t.amount)}</strong>
                             {!t.id.includes('#') && (
                               <select
                                 className="plan-assign"
                                 value={t.planItemId && items.some((i) => i.id === t.planItemId) ? t.planItemId : ''}
                                 aria-label={`Віднести «${t.note ?? ''}» до пункту плану`}
+                                title="Перенести в інший пункт плану"
                                 onChange={(e) => assign(t.id, e.target.value)}
                               >
-                                <option value="">Своя категорія</option>
+                                <option value="">{row.category?.name ?? 'Без категорії'}</option>
                                 {items.map((i) => (
                                   <option key={i.id} value={i.id}>
                                     → {catName(i.categoryId)}

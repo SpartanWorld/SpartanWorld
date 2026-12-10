@@ -126,7 +126,7 @@ export function InflowsView({ month }: { month: string }) {
           <input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
         </label>
         <label>
-          План
+          Сума до оплати (₴, $ або €)
           <span className="inline-pair">
             <input inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} placeholder="0" />
             <select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value as CurrencyCode })} aria-label="Валюта плану">
@@ -136,6 +136,11 @@ export function InflowsView({ month }: { month: string }) {
             </select>
           </span>
         </label>
+        {draft.currency !== 'UAH' && data.rates && parseAmount(draft.amount) ? (
+          <p className="muted small wide inflow-conv">
+            За сьогоднішнім курсом НБУ ≈ {num(Math.round((parseAmount(draft.amount)! * (draft.currency === 'USD' ? data.rates.USD : data.rates.EUR))))} ₴. У день оплати впишіть у «Факт», скільки зайшло в гривні.
+          </p>
+        ) : null}
         <label>
           Факт, ₴
           <input inputMode="decimal" value={draft.fact} onChange={(e) => setDraft({ ...draft, fact: e.target.value })} placeholder="Скільки зайшло" />
@@ -254,8 +259,15 @@ export function InflowsView({ month }: { month: string }) {
                         )}
                       </span>
                     </button>
-                    <span className="plan-num">
-                      {x.currency === 'UAH' ? num(x.amount) : `${SYM[x.currency]}${num(x.amount)}`}
+                    <span className="plan-num inflow-plan">
+                      {x.currency === 'UAH' ? (
+                        num(x.amount)
+                      ) : (
+                        <>
+                          {`${SYM[x.currency]}${(x.amount / 100).toLocaleString('uk-UA', { maximumFractionDigits: 2 })}`}
+                          {planUAH(x, data) !== null && <small className="muted">≈ {num(planUAH(x, data)!)} ₴</small>}
+                        </>
+                      )}
                     </span>
                     <Cell
                       value={x.fact ?? 0}

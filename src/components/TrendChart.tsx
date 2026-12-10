@@ -4,7 +4,7 @@ import type { CurrencyCode } from '../lib/types';
 
 const W = 600;
 const H = 200;
-const PAD_TOP = 18;
+const PAD_TOP = 34;
 const PAD_BOTTOM = 22;
 
 function shortMonth(month: string) {
@@ -16,12 +16,9 @@ function monthTitle(month: string) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-/** 87 736 ₴ → «88к», 1 250 000 → «1,3м» */
+/** Повне число без копійок: 87 736 ₴ → «87 736». */
 function compact(cents: number) {
-  const v = cents / 100;
-  if (v >= 1_000_000) return `${(v / 1_000_000).toLocaleString('uk-UA', { maximumFractionDigits: 1 })}м`;
-  if (v >= 1000) return `${Math.round(v / 1000)}к`;
-  return String(Math.round(v));
+  return Math.round(cents / 100).toLocaleString('uk-UA');
 }
 
 /** Стовпчики доходів і витрат по місяцях. Наведення або дотик показує суми місяця. */
@@ -34,7 +31,7 @@ export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[];
   const bar = Math.min(28, slot / 3);
   const plotH = H - PAD_BOTTOM;
   const scale = plotH - PAD_TOP;
-  const showLabels = points.length <= 8;
+  const showLabels = points.length <= 9;
   const cur = points[active];
 
   return (
@@ -60,14 +57,19 @@ export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[];
               <rect x={slot * i} y={0} width={slot} height={H} className="hit" />
               <rect x={cx - bar - 1} y={plotH - hi} width={bar} height={hi} rx={3} className="bar-income" />
               <rect x={cx + 1} y={plotH - he} width={bar} height={he} rx={3} className="bar-expense" />
-              {showLabels && p.income > 0 && (
-                <text x={cx - bar / 2 - 1} y={plotH - hi - 5} textAnchor="middle" className="bar-label">
-                  {compact(p.income)}
-                </text>
-              )}
-              {showLabels && p.expense > 0 && (
-                <text x={cx + bar / 2 + 1} y={plotH - he - 5} textAnchor="middle" className="bar-label">
-                  {compact(p.expense)}
+              {showLabels && (p.income > 0 || p.expense > 0) && (
+                // Повні суми одна над одною над вищим стовпчиком, щоб не накладались.
+                <text x={cx} y={plotH - Math.max(hi, he) - 6} textAnchor="middle" className="bar-label">
+                  {p.income > 0 && (
+                    <tspan x={cx} dy={p.expense > 0 ? '-1.15em' : 0} className="lbl-income">
+                      {compact(p.income)}
+                    </tspan>
+                  )}
+                  {p.expense > 0 && (
+                    <tspan x={cx} dy={p.income > 0 ? '1.15em' : 0} className="lbl-expense">
+                      {compact(p.expense)}
+                    </tspan>
+                  )}
                 </text>
               )}
               <text x={cx} y={H - 6} textAnchor="middle" className="tick">

@@ -30,11 +30,12 @@ import type { CurrencyCode } from '../lib/types';
 /** «Порівняно з листопадом» */
 const MONTH_INSTRUMENTAL = ['січнем', 'лютим', 'березнем', 'квітнем', 'травнем', 'червнем', 'липнем', 'серпнем', 'вереснем', 'жовтнем', 'листопадом', 'груднем'];
 
-type Preset = 'month' | '3' | '6' | '12' | 'year' | 'custom';
+type Preset = 'month' | '3' | '6' | '9' | '12' | 'year' | 'custom';
 const PRESETS: Array<[Preset, string]> = [
   ['month', 'Місяць'],
   ['3', '3 міс'],
   ['6', '6 міс'],
+  ['9', '9 міс'],
   ['12', '12 міс'],
   ['year', 'Рік'],
   ['custom', 'Свій'],
