@@ -13,7 +13,10 @@ describe('перекази своїх коштів', () => {
     expect(looksInternalIncome(inc('a', 'З банки «Відпустка»'))).toBe(true);
     expect(looksInternalIncome(inc('b', 'З чорної картки'))).toBe(true);
     expect(looksInternalIncome(inc('c', 'Від: Олена К.'))).toBe(false);
-    expect(looksInternalIncome(inc('d', 'З банки', { importKey: undefined }))).toBe(false);
+    expect(looksInternalIncome(inc('d', 'Часткове зняття з банки «Авто»'))).toBe(true);
+    expect(looksInternalIncome(inc('e', 'Скасування. Bolt'))).toBe(true);
+    expect(looksInternalIncome(inc('f', 'Повернення коштів · Каса'))).toBe(true);
+    expect(looksInternalIncome(inc('g', 'Від: ПриватБанку'))).toBe(false);
   });
 
   it('flagInternal не чіпає рішення користувача', () => {
@@ -27,5 +30,15 @@ describe('перекази своїх коштів', () => {
     const s = monthSummary(statsView(data), '2026-12');
     expect(s.find((x) => x.currency === 'UAH')?.income).toBe(100000);
     expect(statsView({ accounts, transactions: [inc('a', 'Клієнт')] }).transactions[0].type).toBe('income');
+  });
+
+  it('повернення покупки: не дохід, і сама покупка не витрата', () => {
+    const buy: Transaction = { id: 'x', type: 'expense', accountId: 'black', amount: 25000, date: '2026-12-01', note: 'Bolt', importKey: 'mono:x' };
+    const back = inc('y', 'Bolt', { amount: 25000, date: '2026-12-02' });
+    const other: Transaction = { ...buy, id: 'z', note: 'Сільпо' };
+    const out = flagInternal([buy, back, other])!;
+    expect(out.map((t) => t.internal)).toEqual([true, true, undefined]);
+    expect(out[0].refundOf).toBe('y');
+    expect(flagInternal(out)).toBeNull();
   });
 });

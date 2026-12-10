@@ -346,7 +346,7 @@ function IncomeCard({
     <section className="card income-card">
       <h2>З чого складаються доходи</h2>
       <p className="muted small">
-        Перекази між своїми картками, зняття з банок і обмін валют не є доходом. Натисніть «Не дохід», якщо бачите таку операцію.
+        Зняття з банок, перекази між своїми картками, скасування й повернення покупок не рахуються доходом. Натисніть «Не дохід», якщо бачите таку операцію.
         {hidden > 0 && ` Уже не враховано: ${hidden}.`}
       </p>
       {groups.length === 0 && <Empty>Доходів за цей період немає.</Empty>}
@@ -375,7 +375,7 @@ function IncomeCard({
                       </span>
                       <span className="grow ellipsis">
                         {t.note || cat?.name || 'Без опису'}
-                        {t.internal && <span className="muted small"> · переказ своїх</span>}
+                        {t.internal && <span className="muted small"> · не дохід</span>}
                       </span>
                       <span className="amount">{formatMoney(t.amount, account.currency)}</span>
                     </button>
