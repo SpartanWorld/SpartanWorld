@@ -730,3 +730,8 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .small-btn { font-size: 0.8rem; padding: 2px 6px; white-space: nowrap; }
 .income-card .cat-txs .tx-btn { width: auto; flex: 1; min-width: 0; }
 .income-card .cat-txs li { gap: 4px; }
+.split-row .split-internal { grid-column: 1 / -1; font-size: 0.85rem; margin: 0 0 4px; }
+.split-row .split-internal { display: flex; gap: 8px; align-items: center; justify-content: flex-start; }
+.split-row .split-internal input { width: auto; padding: 0; }
+.form .split-row label.split-internal { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: var(--text); }
+.form .split-row label.split-internal input { width: 18px; height: 18px; flex: none; margin: 0; }

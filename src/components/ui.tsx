@@ -19,31 +19,37 @@ export function PrimaryAction({ label, onClick }: { label: string; onClick: () =
   );
 }
 
-/** Три плитки: Доходи / Витрати / Залишок. */
-export function SummaryTiles({ summary, onIncome, incomeOpen }: { summary: MonthSummary; onIncome?: () => void; incomeOpen?: boolean }) {
-  const income = (
-    <>
-      <span>Доходи{onIncome ? ' ›' : ''}</span>
-      <strong>{formatSigned(summary.income, summary.currency)}</strong>
-    </>
-  );
+/** Три плитки: Доходи / Витрати / Залишок. Плитка з обробником стає кнопкою «детальніше». */
+export function SummaryTiles({
+  summary,
+  onIncome,
+  onExpense,
+  onNet,
+  incomeOpen,
+}: {
+  summary: MonthSummary;
+  onIncome?: () => void;
+  onExpense?: () => void;
+  onNet?: () => void;
+  incomeOpen?: boolean;
+}) {
+  const tile = (cls: string, label: string, value: string, on?: () => void, title?: string, open?: boolean) =>
+    on ? (
+      <button className={`${cls} tile-btn${open ? ' on' : ''}`} onClick={on} aria-expanded={open} title={title}>
+        <span>{label} ›</span>
+        <strong>{value}</strong>
+      </button>
+    ) : (
+      <div className={cls}>
+        <span>{label}</span>
+        <strong>{value}</strong>
+      </div>
+    );
   return (
     <div className="tiles">
-      {onIncome ? (
-        <button className={`tile income tile-btn${incomeOpen ? ' on' : ''}`} onClick={onIncome} aria-expanded={incomeOpen} title="Показати, з чого складаються доходи">
-          {income}
-        </button>
-      ) : (
-        <div className="tile income">{income}</div>
-      )}
-      <div className="tile expense">
-        <span>Витрати</span>
-        <strong>{formatSigned(-summary.expense, summary.currency)}</strong>
-      </div>
-      <div className={summary.net < 0 ? 'tile expense' : 'tile net'}>
-        <span>Залишок</span>
-        <strong>{formatMoney(summary.net, summary.currency)}</strong>
-      </div>
+      {tile('tile income', 'Доходи', formatSigned(summary.income, summary.currency), onIncome, 'Показати, з чого складаються доходи', incomeOpen)}
+      {tile('tile expense', 'Витрати', formatSigned(-summary.expense, summary.currency), onExpense, 'Показати витрати по категоріях')}
+      {tile(summary.net < 0 ? 'tile expense' : 'tile net', 'Залишок', formatMoney(summary.net, summary.currency), onNet, 'Відкрити звіт')}
     </div>
   );
 }

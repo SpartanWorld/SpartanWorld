@@ -87,7 +87,7 @@ export function App() {
         {tab === 'transactions' && <TransactionsPage key={sub.n} {...pageProps} />}
         {tab === 'categories' && <CategoriesPage />}
         {tab === 'budgets' && <BudgetsPage key={sub.n} {...pageProps} />}
-        {tab === 'report' && <ReportPage {...pageProps} />}
+        {tab === 'report' && <ReportPage key={sub.n} {...pageProps} />}
         {tab === 'settings' && <SettingsPage />}
       </main>
 

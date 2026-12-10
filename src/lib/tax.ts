@@ -74,7 +74,8 @@ export function fopIncomeByMonth(data: FinanceData, settings: TaxSettings): Map<
   const rate = (c: string | undefined) => (c === 'UAH' ? 1 : c === 'USD' ? data.rates?.USD : c === 'EUR' ? data.rates?.EUR : undefined);
   const result = new Map<string, Cents>();
   for (const t of data.transactions) {
-    if (t.type !== 'income' || !ids.has(t.accountId)) continue;
+    // Перекази своїх і скасування покупок не оподатковуються; рекламний бюджет клієнта в складі платежу — так.
+    if (t.type !== 'income' || t.internal || !ids.has(t.accountId)) continue;
     const r = rate(currency.get(t.accountId));
     if (!r) continue;
     const m = monthOf(t.date);

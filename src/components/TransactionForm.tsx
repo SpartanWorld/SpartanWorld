@@ -43,8 +43,8 @@ export function TransactionForm({ initial, onDone }: Props) {
   const toggleTag = (tag: string) =>
     setTags((current.includes(tag) ? current.filter((x) => x !== tag) : [...current, tag]).join(', '));
   const [error, setError] = useState('');
-  const [splits, setSplits] = useState<Array<{ categoryId: string; amount: string; note: string }>>(
-    initial?.splits?.map((p) => ({ categoryId: p.categoryId ?? '', amount: centsToInput(p.amount), note: p.note ?? '' })) ?? [],
+  const [splits, setSplits] = useState<Array<{ categoryId: string; amount: string; note: string; internal?: boolean }>>(
+    initial?.splits?.map((p) => ({ categoryId: p.categoryId ?? '', amount: centsToInput(p.amount), note: p.note ?? '', internal: p.internal })) ?? [],
   );
   const total = parseAmount(amount) ?? 0;
   const splitSum = splits.reduce((s, p) => s + (parseAmount(p.amount) ?? 0), 0);
@@ -97,12 +97,13 @@ export function TransactionForm({ initial, onDone }: Props) {
         tx.toAmount = toCents;
       }
     } else if (splits.length > 0) {
-      const parts = splits.map((p) => ({ categoryId: p.categoryId || undefined, amount: parseAmount(p.amount) ?? 0, note: p.note.trim() || undefined }));
+      const parts = splits.map((p) => ({ categoryId: p.categoryId || undefined, amount: parseAmount(p.amount) ?? 0, note: p.note.trim() || undefined, internal: p.internal || undefined }));
       if (parts.some((p) => p.amount <= 0)) return setError('Кожна частина має бути більшою за нуль.');
       const sum = parts.reduce((s, p) => s + p.amount, 0);
       if (sum !== cents) return setError(`Частини разом ${centsToInput(sum)}, а сума операції ${centsToInput(cents)}.`);
       tx.splits = parts.map((p) => Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined)) as typeof p);
-      if (parts[0].categoryId) tx.categoryId = parts[0].categoryId;
+      const main = parts.find((p) => !p.internal) ?? parts[0];
+      if (main.categoryId) tx.categoryId = main.categoryId;
     } else if (categoryId && categories.some((c) => c.id === categoryId)) {
       tx.categoryId = categoryId;
     } else if (type === 'expense' && item) {
@@ -227,7 +228,24 @@ export function TransactionForm({ initial, onDone }: Props) {
           <button type="button" className="link-btn" disabled={total <= 0} onClick={startSplit}>
             <Split size={15} aria-hidden /> Розбити на кілька категорій
           </button>
-        ) : (
+        ) : null)}
+      {type === 'income' && splits.length === 0 && (
+        <button
+          type="button"
+          className="link-btn"
+          disabled={total <= 0}
+          onClick={() =>
+            setSplits([
+              { categoryId, amount: centsToInput(total), note: 'Моя оплата' },
+              { categoryId: '', amount: '', note: 'Рекламний бюджет клієнта', internal: true },
+            ])
+          }
+        >
+          <Split size={15} aria-hidden /> Частина — не мій дохід (рекламний бюджет клієнта тощо)
+        </button>
+      )}
+      {type !== 'transfer' &&
+        (splits.length === 0 ? null : (
           <div className="split-box">
             <div className="split-head">
               <strong>Розбивка</strong>
@@ -247,7 +265,16 @@ export function TransactionForm({ initial, onDone }: Props) {
                   inputMode="decimal"
                   aria-label={`Сума частини ${i + 1}`}
                   value={p.amount}
-                  onChange={(e) => setSplits(splits.map((x, j) => (j === i ? { ...x, amount: e.target.value } : x)))}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    const c = parseAmount(v);
+                    // Дві частини: друга підлаштовується сама, щоб разом виходила сума операції.
+                    setSplits(
+                      splits.map((x, j) =>
+                        j === i ? { ...x, amount: v } : splits.length === 2 && c !== null && c >= 0 && c <= total ? { ...x, amount: centsToInput(total - c) } : x,
+                      ),
+                    );
+                  }}
                 />
                 <button
                   type="button"
@@ -263,6 +290,14 @@ export function TransactionForm({ initial, onDone }: Props) {
                   value={p.note}
                   onChange={(e) => setSplits(splits.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
                 />
+                <label className="check split-internal">
+                  <input
+                    type="checkbox"
+                    checked={!!p.internal}
+                    onChange={(e) => setSplits(splits.map((x, j) => (j === i ? { ...x, internal: e.target.checked } : x)))}
+                  />
+                  Не {type === 'income' ? 'мій дохід' : 'моя витрата'} (транзит, не рахувати)
+                </label>
               </div>
             ))}
             <button

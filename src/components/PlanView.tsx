@@ -99,7 +99,7 @@ export function Tick({ on, onClick, label }: { on: boolean; onClick: () => void;
 export function PlanView({ month }: { month: string }) {
   const { data, stats, dispatch } = useFinance();
   const table = planTable(stats, month);
-  const money = incomeBreakdown(stats, month);
+  const money = incomeBreakdown(stats, month, data);
   const planNoTax = table.rows.filter((r) => !/податк/i.test(r.category?.name ?? '')).reduce((sum, r) => sum + r.plan, 0);
   const free = money.net - planNoTax;
   const [open, setOpen] = useState<Set<string>>(new Set());

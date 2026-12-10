@@ -70,6 +70,8 @@ export interface TransactionSplit {
   categoryId?: string;
   amount: Cents;
   note?: string;
+  /** Частина, що не є ні доходом, ні витратою (напр. рекламний бюджет клієнта, який іде далі). */
+  internal?: boolean;
 }
 
 /** Щомісячний ліміт витрат за категорією. */
