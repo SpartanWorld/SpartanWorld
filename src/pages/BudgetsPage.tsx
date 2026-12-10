@@ -105,8 +105,8 @@ export function BudgetsPage(props: PageProps) {
 }
 
 function BudgetsView({ month }: { month: string }) {
-  const { data, dispatch } = useFinance();
-  const progress = budgetProgress(data, month).sort((a, b) => b.ratio - a.ratio);
+  const { data, stats, dispatch } = useFinance();
+  const progress = budgetProgress(stats, month).sort((a, b) => b.ratio - a.ratio);
   const [form, setForm] = useState<{ categoryId: string; limit: string; editing: boolean; shared: boolean; myShare: string } | null>(null);
   const [error, setError] = useState('');
 

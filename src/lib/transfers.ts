@@ -86,3 +86,27 @@ export function pairOwnTransfers(
     removed: [...used],
   };
 }
+
+/** Зняття з банки Monobank: «З банки «Відпустка»», «Із банки…». */
+const JAR_OUT = /(^|[\s«"'(])(з|із)\s+банки/i;
+
+/** Чи схожий дохід з банку на переказ своїх коштів (з банки або з іншої своєї картки). */
+export function looksInternalIncome(t: Transaction): boolean {
+  if (t.type !== 'income' || !t.importKey?.startsWith('mono:')) return false;
+  const note = t.note ?? '';
+  return JAR_OUT.test(note) || OWN_WORDS.test(note);
+}
+
+/**
+ * Позначає банківські доходи-перекази своїх коштів як `internal`. Не чіпає операції,
+ * де користувач уже вирішив сам (`internal: false`). Повертає null, якщо нічого не змінилось.
+ */
+export function flagInternal(transactions: Transaction[]): Transaction[] | null {
+  let changed = false;
+  const out = transactions.map((t) => {
+    if (t.internal !== undefined || !looksInternalIncome(t)) return t;
+    changed = true;
+    return { ...t, internal: true };
+  });
+  return changed ? out : null;
+}

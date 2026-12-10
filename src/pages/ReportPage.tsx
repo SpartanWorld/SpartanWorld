@@ -48,7 +48,8 @@ function shortMonthYear(m: string) {
 }
 
 export function ReportPage({ month, onMonthChange }: PageProps) {
-  const { data } = useFinance();
+  const { data: raw, stats: data, dispatch } = useFinance();
+  const [showIncome, setShowIncome] = useState(false);
   const [preset, setPreset] = useState<Preset>('month');
   const [from, setFrom] = useState(() => `${shiftMonth(month, -2)}-01`);
   const [to, setTo] = useState(() => todayISO());
@@ -169,10 +170,23 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
         )}
       </section>
 
-      <SummaryTiles summary={uah} />
+      <SummaryTiles summary={uah} onIncome={() => setShowIncome(!showIncome)} incomeOpen={showIncome} />
       {others.map((s) => (
-        <SummaryTiles key={s.currency} summary={s} />
+        <SummaryTiles key={s.currency} summary={s} onIncome={() => setShowIncome(!showIncome)} incomeOpen={showIncome} />
       ))}
+
+      {showIncome && (
+        <IncomeCard
+          period={period}
+          cats={cats}
+          editTx={editTx}
+          setEditTx={setEditTx}
+          onToggle={(id, internal) => {
+            const t = raw.transactions.find((x) => x.id === id);
+            if (t) dispatch({ type: 'transaction/upsert', transaction: { ...t, internal } });
+          }}
+        />
+      )}
 
       <section className="card">
         {structure.length ? (
@@ -246,7 +260,7 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
                     <ul className="cat-txs">
                       {txs.slice(0, 50).map((t) => {
                         const baseId = t.id.split('#')[0];
-                        const original = data.transactions.find((x) => x.id === baseId);
+                        const original = raw.transactions.find((x) => x.id === baseId);
                         if (editTx === baseId && original)
                           return (
                             <li key={t.id}>
@@ -302,5 +316,79 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
         {trendCur !== 'UAH' && <p className="muted small">Усі рахунки, переведено за поточним курсом НБУ.</p>}
       </section>
     </div>
+  );
+}
+
+/** Доходи за період: з яких операцій складається сума, по рахунках. Можна позначити «не дохід». */
+function IncomeCard({
+  period,
+  cats,
+  editTx,
+  setEditTx,
+  onToggle,
+}: {
+  period: Period;
+  cats: Set<string>;
+  editTx: string | null;
+  setEditTx: (id: string | null) => void;
+  onToggle: (id: string, internal: boolean) => void;
+}) {
+  const { data } = useFinance();
+  const txs = data.transactions
+    .filter((t) => t.type === 'income' && inPeriod(t.date, period))
+    .filter((t) => cats.size === 0 || cats.has(t.categoryId ?? NONE))
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.amount - a.amount));
+  const groups = data.accounts
+    .map((a) => ({ account: a, items: txs.filter((t) => t.accountId === a.id) }))
+    .filter((g) => g.items.length > 0);
+  const hidden = txs.filter((t) => t.internal).length;
+  return (
+    <section className="card income-card">
+      <h2>З чого складаються доходи</h2>
+      <p className="muted small">
+        Перекази між своїми картками, зняття з банок і обмін валют не є доходом. Натисніть «Не дохід», якщо бачите таку операцію.
+        {hidden > 0 && ` Уже не враховано: ${hidden}.`}
+      </p>
+      {groups.length === 0 && <Empty>Доходів за цей період немає.</Empty>}
+      {groups.map(({ account, items }) => {
+        const counted = items.filter((t) => !t.internal).reduce((s, t) => s + t.amount, 0);
+        return (
+          <div key={account.id} className="income-group">
+            <div className="income-group-head">
+              <strong className="grow">{account.name}</strong>
+              <strong className="amount">{formatMoney(counted, account.currency)}</strong>
+            </div>
+            <ul className="cat-txs">
+              {items.map((t) => {
+                if (editTx === t.id)
+                  return (
+                    <li key={t.id}>
+                      <TransactionForm key={t.id} initial={t} onDone={() => setEditTx(null)} />
+                    </li>
+                  );
+                const cat = data.categories.find((c) => c.id === t.categoryId);
+                return (
+                  <li key={t.id} className={t.internal ? 'is-internal' : undefined}>
+                    <button className="tx-btn" onClick={() => setEditTx(t.id)} title="Відкрити і змінити">
+                      <span className="muted">
+                        {t.date.slice(8, 10)}.{t.date.slice(5, 7)}
+                      </span>
+                      <span className="grow ellipsis">
+                        {t.note || cat?.name || 'Без опису'}
+                        {t.internal && <span className="muted small"> · переказ своїх</span>}
+                      </span>
+                      <span className="amount">{formatMoney(t.amount, account.currency)}</span>
+                    </button>
+                    <button className="btn text small-btn" onClick={() => onToggle(t.id, !t.internal)}>
+                      {t.internal ? 'Повернути' : 'Не дохід'}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </section>
   );
 }

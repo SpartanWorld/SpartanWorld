@@ -16,20 +16,20 @@ import { BudgetCard } from './BudgetsPage';
 import { TransactionRow } from './TransactionsPage';
 
 export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
-  const { data } = useFinance();
+  const { data, stats } = useFinance();
   const totals = totalsByCurrency(data.accounts, data.transactions);
   const capital = capitalTotal(data, todayISO());
   const debts = debtTotals(data, todayISO());
   const multiCurrency = Object.keys(totals).length > 1;
   const totalUAH = totalInUAH(data.accounts, data.transactions, data.rates);
   const reserves = reservesInUAH(data.accounts, data.transactions, data.rates);
-  const uah = monthSummary(data, month).find((s) => s.currency === 'UAH') ?? {
+  const uah = monthSummary(stats, month).find((s) => s.currency === 'UAH') ?? {
     currency: 'UAH' as const,
     income: 0,
     expense: 0,
     net: 0,
   };
-  const budgets = budgetProgress(data, month)
+  const budgets = budgetProgress(stats, month)
     .sort((a, b) => b.ratio - a.ratio)
     .slice(0, 3);
   const next = upcoming(data, 3);

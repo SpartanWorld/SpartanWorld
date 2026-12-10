@@ -7,7 +7,7 @@ import { buildNotices, type Notice, type NoticeTarget } from '../lib/notificatio
 const ICON = { danger: CircleAlert, warn: AlertTriangle, info: CalendarClock, success: Target } as const;
 
 export function NotificationBell({ onOpen }: { onOpen: (target: NoticeTarget) => void }) {
-  const { data } = useFinance();
+  const { stats: data } = useFinance();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const notices: Notice[] = buildNotices(data, todayISO(), (c) => formatMoney(c));

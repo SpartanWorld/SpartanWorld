@@ -97,9 +97,9 @@ export function Tick({ on, onClick, label }: { on: boolean; onClick: () => void;
 
 /** Бюджет місяця у форматі таблиці: рядки плану, факт з операцій і позначка «оплачено». */
 export function PlanView({ month }: { month: string }) {
-  const { data, dispatch } = useFinance();
-  const table = planTable(data, month);
-  const money = incomeBreakdown(data, month);
+  const { data, stats, dispatch } = useFinance();
+  const table = planTable(stats, month);
+  const money = incomeBreakdown(stats, month);
   const planNoTax = table.rows.filter((r) => !/податк/i.test(r.category?.name ?? '')).reduce((sum, r) => sum + r.plan, 0);
   const free = money.net - planNoTax;
   const [open, setOpen] = useState<Set<string>>(new Set());

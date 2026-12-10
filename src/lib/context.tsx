@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react';
-import { todayISO } from './finance';
+import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react';
+import { statsView, todayISO } from './finance';
 import { fetchNbuRates, ratesAreStale } from './rates';
 import { loadData, reducer, saveData, type Action } from './store';
 import type { FinanceData } from './types';
@@ -8,6 +8,8 @@ import { useMonoAuto } from './monobank/useMono';
 
 interface FinanceContextValue {
   data: FinanceData;
+  /** Ті самі дані для підрахунку доходів/витрат: перекази своїх коштів виключено. */
+  stats: FinanceData;
   dispatch: (action: Action) => void;
   sync: SyncState;
 }
@@ -34,7 +36,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   }, [needsRates]);
   const sync = useSync(data, dispatch);
   useMonoAuto(data, dispatch);
-  return <FinanceContext.Provider value={{ data, dispatch, sync }}>{children}</FinanceContext.Provider>;
+  const stats = useMemo(() => statsView(data), [data]);
+  return <FinanceContext.Provider value={{ data, stats, dispatch, sync }}>{children}</FinanceContext.Provider>;
 }
 
 export function useFinance(): FinanceContextValue {
