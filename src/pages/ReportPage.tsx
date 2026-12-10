@@ -1,5 +1,5 @@
 import { Check, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PageProps } from '../App';
 import { TagsCard } from '../components/TagsCard';
 import { TransactionForm } from '../components/TransactionForm';
@@ -10,6 +10,7 @@ import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
 import {
   todayISO,
+  ownAmount,
   expandSplits,
   expensesByCategory,
   expenseStructure,
@@ -47,9 +48,15 @@ function shortMonthYear(m: string) {
   return `${name.slice(0, 3).toLowerCase()} ${year}`;
 }
 
-export function ReportPage({ month, onMonthChange }: PageProps) {
+export function ReportPage({ month, onMonthChange, initialView }: PageProps) {
   const { data: raw, stats: data, dispatch } = useFinance();
-  const [showIncome, setShowIncome] = useState(false);
+  const [showIncome, setShowIncome] = useState(initialView === 'income');
+  // Перехід з Огляду: одразу показуємо потрібний блок.
+  useEffect(() => {
+    if (!initialView) return;
+    const id = initialView === 'income' ? 'income-card' : initialView === 'expense' ? 'all-cats' : '';
+    if (id) setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }, [initialView]);
   const [preset, setPreset] = useState<Preset>('month');
   const [from, setFrom] = useState(() => `${shiftMonth(month, -2)}-01`);
   const [to, setTo] = useState(() => todayISO());
@@ -95,6 +102,7 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
         ? `${shortMonthYear(months[0])} – ${shortMonthYear(months[months.length - 1])}`
         : shortMonthYear(months[0]);
 
+  const toExpenses = () => document.getElementById('all-cats')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const toggleCat = (id: string) => {
     const next = new Set(cats);
     if (next.has(id)) next.delete(id);
@@ -170,9 +178,9 @@ export function ReportPage({ month, onMonthChange }: PageProps) {
         )}
       </section>
 
-      <SummaryTiles summary={uah} onIncome={() => setShowIncome(!showIncome)} incomeOpen={showIncome} />
+      <SummaryTiles summary={uah} onIncome={() => setShowIncome(!showIncome)} incomeOpen={showIncome} onExpense={toExpenses} />
       {others.map((s) => (
-        <SummaryTiles key={s.currency} summary={s} onIncome={() => setShowIncome(!showIncome)} incomeOpen={showIncome} />
+        <SummaryTiles key={s.currency} summary={s} onIncome={() => setShowIncome(!showIncome)} incomeOpen={showIncome} onExpense={toExpenses} />
       ))}
 
       {showIncome && (
@@ -343,15 +351,15 @@ function IncomeCard({
     .filter((g) => g.items.length > 0);
   const hidden = txs.filter((t) => t.internal).length;
   return (
-    <section className="card income-card">
+    <section className="card income-card" id="income-card">
       <h2>З чого складаються доходи</h2>
       <p className="muted small">
-        Зняття з банок, перекази між своїми картками, скасування й повернення покупок не рахуються доходом. Натисніть «Не дохід», якщо бачите таку операцію.
+        Зняття з банок, перекази між своїми картками, скасування й повернення покупок не рахуються доходом. Натисніть «Не дохід», якщо бачите таку операцію. Якщо лише частина платежу ваша (решта — рекламний бюджет клієнта), відкрийте операцію і розбийте її.
         {hidden > 0 && ` Уже не враховано: ${hidden}.`}
       </p>
       {groups.length === 0 && <Empty>Доходів за цей період немає.</Empty>}
       {groups.map(({ account, items }) => {
-        const counted = items.filter((t) => !t.internal).reduce((s, t) => s + t.amount, 0);
+        const counted = items.reduce((s, t) => s + ownAmount(t), 0);
         return (
           <div key={account.id} className="income-group">
             <div className="income-group-head">
@@ -376,6 +384,9 @@ function IncomeCard({
                       <span className="grow ellipsis">
                         {t.note || cat?.name || 'Без опису'}
                         {t.internal && <span className="muted small"> · не дохід</span>}
+                        {!t.internal && ownAmount(t) !== t.amount && (
+                          <span className="muted small"> · мій дохід {formatMoney(ownAmount(t), account.currency)}</span>
+                        )}
                       </span>
                       <span className="amount">{formatMoney(t.amount, account.currency)}</span>
                     </button>

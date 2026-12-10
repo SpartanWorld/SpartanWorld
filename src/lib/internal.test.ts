@@ -42,3 +42,20 @@ describe('перекази своїх коштів', () => {
     expect(flagInternal(out)).toBeNull();
   });
 });
+
+describe('частина платежу — не мій дохід', () => {
+  it('рекламний бюджет клієнта не рахується доходом, але податок — з усієї суми', async () => {
+    const { fopIncomeByMonth, DEFAULT_TAX } = await import('./tax');
+    const pay = inc('kgc', 'БО КГЦ', {
+      amount: 6382989,
+      splits: [
+        { amount: 1082989, note: 'Моя оплата' },
+        { amount: 5300000, note: 'Рекламний бюджет клієнта', internal: true },
+      ],
+    });
+    const data = { accounts, transactions: [pay] };
+    expect(monthSummary(statsView(data), '2026-12').find((x) => x.currency === 'UAH')?.income).toBe(1082989);
+    const fop = fopIncomeByMonth({ ...data, categories: [], budgets: [], version: 1 } as never, { ...DEFAULT_TAX, accountIds: ['black'] } as never);
+    expect(fop.get('2026-12')).toBe(6382989);
+  });
+});

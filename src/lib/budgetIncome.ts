@@ -18,7 +18,11 @@ export interface IncomeBreakdown {
 }
 
 /** Як у таблиці: скільки надійшло, скільки з цього на податки і скільки лишається чистими. */
-export function incomeBreakdown(data: FinanceData, month: string): IncomeBreakdown {
+/**
+ * `data` — дані для аналітики (без переказів своїх і транзиту), `taxData` — повні дані:
+ * податок ФОП рахується з усього, що надійшло на рахунок, включно з рекламним бюджетом клієнта.
+ */
+export function incomeBreakdown(data: FinanceData, month: string, taxData: FinanceData = data): IncomeBreakdown {
   const items = inflowsOf(data, month);
   const totals = inflowTotals(items, data);
   let income: Cents;
@@ -34,7 +38,7 @@ export function incomeBreakdown(data: FinanceData, month: string): IncomeBreakdo
     source = 'transactions';
   }
   const settings = data.tax ?? DEFAULT_TAX;
-  const t = monthTax(settings, month, fopIncomeByMonth(data, settings).get(month) ?? 0);
+  const t = monthTax(settings, month, fopIncomeByMonth(taxData, settings).get(month) ?? 0);
   const tax = t.ep + t.vz + t.esv;
   return { income, source, expected: totals.pending, tax, net: income - tax };
 }

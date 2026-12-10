@@ -97,7 +97,12 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
         )}
       </section>
 
-      <SummaryTiles summary={uah} />
+      <SummaryTiles
+        summary={uah}
+        onIncome={() => onNavigate('report', 'income')}
+        onExpense={() => onNavigate('report', 'expense')}
+        onNet={() => onNavigate('report')}
+      />
 
       {data.rates && (
         <section className="card rates-card">

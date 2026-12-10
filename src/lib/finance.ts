@@ -163,11 +163,26 @@ export interface CategoryTotal {
  * і не потрапляють ні в доходи, ні у витрати. Баланси рахуйте з оригінальних даних.
  */
 export function statsView<T extends { transactions: Transaction[] }>(data: T): T {
-  if (!data.transactions.some((t) => t.internal && t.type !== 'transfer')) return data;
+  const touched = (t: Transaction) => t.type !== 'transfer' && (t.internal || t.splits?.some((p) => p.internal));
+  if (!data.transactions.some(touched)) return data;
   return {
     ...data,
-    transactions: data.transactions.map((t) => (t.internal && t.type !== 'transfer' ? { ...t, type: 'transfer' as const } : t)),
+    transactions: data.transactions.map((t): Transaction => {
+      if (!touched(t)) return t;
+      if (t.internal) return { ...t, type: 'transfer' };
+      // Частини-транзит (рекламний бюджет клієнта тощо) не рахуються: лишаємо тільки свої.
+      const own = t.splits!.filter((p) => !p.internal);
+      if (!own.length) return { ...t, type: 'transfer' };
+      const amount = own.reduce((s, p) => s + p.amount, 0);
+      return { ...t, amount, splits: own.length > 1 ? own : undefined, categoryId: own[0].categoryId ?? t.categoryId, note: own.length === 1 ? own[0].note || t.note : t.note };
+    }),
   };
+}
+
+/** Скільки з операції рахується (без частин-транзиту). */
+export function ownAmount(t: Transaction): number {
+  if (t.internal) return 0;
+  return t.splits?.some((p) => p.internal) ? t.splits.filter((p) => !p.internal).reduce((s, p) => s + p.amount, 0) : t.amount;
 }
 
 export function expandSplits(transactions: Transaction[]): Transaction[] {
