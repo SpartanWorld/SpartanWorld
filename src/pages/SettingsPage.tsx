@@ -9,6 +9,7 @@ import { useFinance } from '../lib/context';
 import { newId, todayISO } from '../lib/finance';
 import { fetchNbuRates } from '../lib/rates';
 import { createInitialData, isFinanceData } from '../lib/store';
+import { DuplicatesCard } from '../components/DuplicatesCard';
 import { isMergeFile } from '../lib/mergeImport';
 import { markForceSync } from '../lib/sync/useSync';
 
@@ -301,6 +302,7 @@ export function SettingsPage() {
       <PageHeader title="Дані" />
       <SyncCard />
       <MonoCard />
+      <DuplicatesCard />
       <ImportSection />
       <RatesSection />
       <BackupSection />

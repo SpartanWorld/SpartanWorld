@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { PageProps } from '../App';
 import { capitalTotal } from '../lib/capital';
 import { debtTotals } from '../lib/debts';
-import { ForecastCard } from '../components/ForecastCard';
 import { MonthPicker } from '../components/MonthPicker';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
@@ -100,7 +99,25 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
 
       <SummaryTiles summary={uah} />
 
-      <ForecastCard />
+      {data.rates && (
+        <section className="card rates-card">
+          <h2>Курси {data.rates.source === 'nbu' ? 'НБУ' : '(вручну)'}</h2>
+          <div className="rates-row">
+            <div>
+              <span className="muted small">Долар</span>
+              <strong>{data.rates.USD.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴</strong>
+            </div>
+            <div>
+              <span className="muted small">Євро</span>
+              <strong>{data.rates.EUR.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴</strong>
+            </div>
+            <div>
+              <span className="muted small">Станом на</span>
+              <strong>{data.rates.date.split('-').reverse().join('.')}</strong>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="card">
         <button className="card-link" onClick={() => onNavigate('budgets')}>

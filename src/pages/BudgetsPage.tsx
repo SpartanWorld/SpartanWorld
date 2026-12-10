@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PageProps } from '../App';
+import type { Budget } from '../lib/types';
 import { MonthPicker } from '../components/MonthPicker';
 import { InflowsView } from '../components/InflowsView';
 import { GoalsView } from '../components/GoalsView';
@@ -41,6 +42,11 @@ export function BudgetCard({
           <ProgressBar ratio={ratio} tone={over ? 'over' : 'ok'} />
           <span className="pct">{Number.isFinite(ratio) ? Math.round(ratio * 100) : '∞'} %</span>
         </div>
+        {budget.myShare !== undefined && (
+          <div className="muted small budget-shared">
+            Спільний бюджет · моя частка {formatMoney(budget.myShare)}, інші {formatMoney(Math.max(0, budget.limit - budget.myShare))}
+          </div>
+        )}
         <div className="budget-foot">
           <span className={over ? 'negative' : 'muted'}>
             {over ? `Перевищено на ${formatMoney(-remaining)}` : `Залишок ${formatMoney(remaining)}`}
@@ -101,7 +107,7 @@ export function BudgetsPage(props: PageProps) {
 function BudgetsView({ month }: { month: string }) {
   const { data, dispatch } = useFinance();
   const progress = budgetProgress(data, month).sort((a, b) => b.ratio - a.ratio);
-  const [form, setForm] = useState<{ categoryId: string; limit: string; editing: boolean } | null>(null);
+  const [form, setForm] = useState<{ categoryId: string; limit: string; editing: boolean; shared: boolean; myShare: string } | null>(null);
   const [error, setError] = useState('');
 
   const free = data.categories.filter(
@@ -111,7 +117,7 @@ function BudgetsView({ month }: { month: string }) {
   function openNew() {
     setError('');
     const first = data.categories.find((c) => c.kind === 'expense' && !data.budgets.some((b) => b.categoryId === c.id));
-    setForm({ categoryId: first?.id ?? '', limit: '', editing: false });
+    setForm({ categoryId: first?.id ?? '', limit: '', editing: false, shared: false, myShare: '' });
   }
 
   function submit(e: FormEvent) {
@@ -120,7 +126,13 @@ function BudgetsView({ month }: { month: string }) {
     const cents = parseAmount(form.limit);
     if (!form.categoryId) return setError('Оберіть категорію.');
     if (cents === null || cents <= 0) return setError('Вкажіть ліміт більший за нуль.');
-    dispatch({ type: 'budget/set', budget: { categoryId: form.categoryId, limit: cents } });
+    const budget: Budget = { categoryId: form.categoryId, limit: cents };
+    if (form.shared) {
+      const mine = parseAmount(form.myShare);
+      if (mine === null || mine <= 0 || mine > cents) return setError('Моя частка має бути від 1 до загальної суми.');
+      budget.myShare = mine;
+    }
+    dispatch({ type: 'budget/set', budget });
     setForm(null);
   }
 
@@ -150,8 +162,12 @@ function BudgetsView({ month }: { month: string }) {
                 />
               )}
             </label>
+            <label className="check wide inline-check">
+              <input type="checkbox" checked={form.shared} onChange={(e) => setForm({ ...form, shared: e.target.checked })} />
+              Спільний бюджет (напр. скидаємось удвох)
+            </label>
             <label>
-              Ліміт на місяць, ₴
+              {form.shared ? 'Загальний бюджет на місяць, ₴' : 'Ліміт на місяць, ₴'}
               <input
                 inputMode="decimal"
                 autoFocus
@@ -160,7 +176,18 @@ function BudgetsView({ month }: { month: string }) {
                 placeholder="0"
               />
             </label>
+            {form.shared && (
+              <label>
+                Моя частка, ₴
+                <input inputMode="decimal" value={form.myShare} onChange={(e) => setForm({ ...form, myShare: e.target.value })} placeholder="напр. 8000" />
+              </label>
+            )}
           </div>
+          {form.shared && (
+            <p className="muted small">
+              Перевитрата рахується від загальної суми. Витрати зі спільної банки відносьте до цієї категорії.
+            </p>
+          )}
           {error && <p className="error">{error}</p>}
           <div className="actions">
             <button type="button" className="btn ghost" onClick={() => setForm(null)}>
@@ -185,7 +212,13 @@ function BudgetsView({ month }: { month: string }) {
             progress={p}
             onEdit={() => {
               setError('');
-              setForm({ categoryId: p.budget.categoryId, limit: centsToInput(p.budget.limit), editing: true });
+              setForm({
+                categoryId: p.budget.categoryId,
+                limit: centsToInput(p.budget.limit),
+                editing: true,
+                shared: p.budget.myShare !== undefined,
+                myShare: p.budget.myShare !== undefined ? centsToInput(p.budget.myShare) : '',
+              });
             }}
             onDelete={() => {
               if (confirm(`Видалити бюджет «${p.category?.name ?? ''}»?`))
