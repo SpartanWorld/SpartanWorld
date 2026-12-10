@@ -37,6 +37,7 @@ export function TransactionForm({ initial, onDone }: Props) {
   const [client, setClient] = useState(initial?.client ?? '');
   const [tags, setTags] = useState((initial?.tags ?? []).join(', '));
   const [planItemId, setPlanItemId] = useState(initial?.planItemId ?? '');
+  const [internal, setInternal] = useState(initial?.internal === true);
   const known = allTags(data).slice(0, 8);
   const current = parseTags(tags);
   const toggleTag = (tag: string) =>
@@ -75,13 +76,17 @@ export function TransactionForm({ initial, onDone }: Props) {
 
     // Зберігаємо службові поля (importKey тощо), які форма не показує.
     const base: Partial<Transaction> = { ...(initial ?? {}) };
-    for (const k of ['note', 'client', 'tags', 'toAccountId', 'toAmount', 'splits', 'categoryId', 'planItemId'] as const) delete base[k];
+    for (const k of ['note', 'client', 'tags', 'toAccountId', 'toAmount', 'splits', 'categoryId', 'planItemId', 'internal'] as const) delete base[k];
     const tx: Transaction = { ...base, id: initial?.id ?? newId(), type, amount: cents, accountId, date };
     const item = planItems.find((p) => p.id === planItemId);
     if (type === 'expense' && item) tx.planItemId = item.id;
     if (note.trim()) tx.note = note.trim();
     if (type === 'income' && client.trim()) tx.client = client.trim();
     if (current.length) tx.tags = current;
+    if (type !== 'transfer') {
+      if (internal) tx.internal = true;
+      else if (initial?.internal !== undefined) tx.internal = false;
+    }
     if (type === 'transfer') {
       if (!toAccountId || toAccountId === accountId)
         return setError('Оберіть інший рахунок для переказу.');
@@ -269,6 +274,12 @@ export function TransactionForm({ initial, onDone }: Props) {
             </button>
           </div>
         ))}
+      {type !== 'transfer' && (
+        <label className="check remember">
+          <input type="checkbox" checked={internal} onChange={(e) => setInternal(e.target.checked)} />
+          Переказ своїх коштів (не рахувати {type === 'income' ? 'доходом' : 'витратою'})
+        </label>
+      )}
       {canRemember && (
         <label className="check remember">
           <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />

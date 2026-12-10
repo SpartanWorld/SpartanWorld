@@ -158,6 +158,18 @@ export interface CategoryTotal {
 }
 
 /** Операції з розбивкою → окремі частини (для підрахунків за категоріями). Загальні суми не змінюються. */
+/**
+ * Дані для підрахунків доходів і витрат: перекази своїх коштів (`internal`) стають переказами
+ * і не потрапляють ні в доходи, ні у витрати. Баланси рахуйте з оригінальних даних.
+ */
+export function statsView<T extends { transactions: Transaction[] }>(data: T): T {
+  if (!data.transactions.some((t) => t.internal && t.type !== 'transfer')) return data;
+  return {
+    ...data,
+    transactions: data.transactions.map((t) => (t.internal && t.type !== 'transfer' ? { ...t, type: 'transfer' as const } : t)),
+  };
+}
+
 export function expandSplits(transactions: Transaction[]): Transaction[] {
   if (!transactions.some((t) => t.splits?.length)) return transactions;
   return transactions.flatMap((t) =>

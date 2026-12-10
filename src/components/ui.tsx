@@ -20,13 +20,22 @@ export function PrimaryAction({ label, onClick }: { label: string; onClick: () =
 }
 
 /** Три плитки: Доходи / Витрати / Залишок. */
-export function SummaryTiles({ summary }: { summary: MonthSummary }) {
+export function SummaryTiles({ summary, onIncome, incomeOpen }: { summary: MonthSummary; onIncome?: () => void; incomeOpen?: boolean }) {
+  const income = (
+    <>
+      <span>Доходи{onIncome ? ' ›' : ''}</span>
+      <strong>{formatSigned(summary.income, summary.currency)}</strong>
+    </>
+  );
   return (
     <div className="tiles">
-      <div className="tile income">
-        <span>Доходи</span>
-        <strong>{formatSigned(summary.income, summary.currency)}</strong>
-      </div>
+      {onIncome ? (
+        <button className={`tile income tile-btn${incomeOpen ? ' on' : ''}`} onClick={onIncome} aria-expanded={incomeOpen} title="Показати, з чого складаються доходи">
+          {income}
+        </button>
+      ) : (
+        <div className="tile income">{income}</div>
+      )}
       <div className="tile expense">
         <span>Витрати</span>
         <strong>{formatSigned(-summary.expense, summary.currency)}</strong>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { reducer, type Action } from '../store';
 import type { Account, FinanceData } from '../types';
 import { fetchClientInfo, fetchStatement, MonoError, type MonoClientInfo, type MonoStatementItem } from './api';
+import { flagInternal } from '../transfers';
 import { fixDoubledInitial, pairMonoTransfers, itemsToTransactions, jarsToGoals, tableDuplicates, localIdFor, newLocalAccount, ownBalance } from './importer';
 
 /** Налаштування Monobank лише цього пристрою. Токен не потрапляє ні в хмару, ні в резервну копію. */
@@ -239,7 +240,8 @@ export function useMonoAuto(data: FinanceData, dispatchAction: (a: Action) => vo
     if (
       fixDoubledInitial(data.accounts, data.transactions) ||
       tableDuplicates(data.transactions, data.accounts).length ||
-      pairMonoTransfers(data.transactions, data.accounts, data.rates).removed.length
+      pairMonoTransfers(data.transactions, data.accounts, data.rates).removed.length ||
+      flagInternal(data.transactions)
     ) {
       dispatch({ type: 'mono/apply', transactions: [] });
     }

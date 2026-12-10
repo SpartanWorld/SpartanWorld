@@ -1,7 +1,7 @@
 import { categoryNameForMcc } from '../csvImport';
 import { accountBalance } from '../finance';
 import { applyRules } from '../rules';
-import { pairOwnTransfers } from '../transfers';
+import { flagInternal, pairOwnTransfers } from '../transfers';
 import type { Account, Category, CurrencyCode, ExchangeRates, FinanceData, Goal, Transaction } from '../types';
 import type { MonoAccount, MonoJar, MonoStatementItem } from './api';
 
@@ -258,7 +258,9 @@ export function applyMono(state: FinanceData, action: MonoApply): FinanceData {
     return true;
   });
   const paired = pairMonoTransfers([...(migrated ?? state.transactions), ...fresh], accounts, state.rates);
-  const transactions = paired.transactions;
+  const flagged = flagInternal(paired.transactions);
+  if (flagged) changed = true;
+  const transactions = flagged ?? paired.transactions;
   if (action.balances) {
     accounts = accounts.map((a) => {
       const target = action.balances![a.id];
