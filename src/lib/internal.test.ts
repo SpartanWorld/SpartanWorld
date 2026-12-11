@@ -59,3 +59,20 @@ describe('частина платежу — не мій дохід', () => {
     expect(fop.get('2026-12')).toBe(6382989);
   });
 });
+
+describe('доходи з «Надходжень»', () => {
+  const inflows = [
+    { id: 'i1', month: '2026-10', client: 'КГЦ', amount: 1000000, currency: 'UAH' as const, fact: 1000000, paid: true },
+    { id: 'i2', month: '2026-10', client: 'Dental', amount: 500000, currency: 'UAH' as const },
+  ];
+  const bank = [inc('a', 'БО КГЦ', { amount: 6382989, date: '2026-10-04' }), inc('b', 'Клієнт', { amount: 300000, date: '2026-11-04' })];
+  it('за місяць із фактом доходом є оплати клієнтів, а не зарахування на рахунки', () => {
+    const s = statsView({ accounts, transactions: bank, inflows });
+    expect(monthSummary(s, '2026-10').find((x) => x.currency === 'UAH')?.income).toBe(1000000);
+    expect(monthSummary(s, '2026-11').find((x) => x.currency === 'UAH')?.income).toBe(300000);
+  });
+  it('можна рахувати з банку', () => {
+    const s = statsView({ accounts, transactions: bank, inflows, incomeSource: 'bank' as const });
+    expect(monthSummary(s, '2026-10').find((x) => x.currency === 'UAH')?.income).toBe(6382989);
+  });
+});

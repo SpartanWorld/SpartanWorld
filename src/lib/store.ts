@@ -85,6 +85,7 @@ export type Action =
   | { type: 'accounts/reorder'; order: string[] }
   | { type: 'transactions/fix'; upsert: Transaction[]; remove: string[] }
   | { type: 'tax/set'; tax: TaxSettings }
+  | { type: 'incomeSource/set'; value: 'auto' | 'bank' }
   | { type: 'rule/upsert'; rule: CategoryRule }
   | { type: 'rule/delete'; id: string }
   | { type: 'rules/apply' }
@@ -238,6 +239,8 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
     }
     case 'tax/set':
       return { ...state, tax: action.tax };
+    case 'incomeSource/set':
+      return { ...state, incomeSource: action.value };
     case 'category/ensure':
       return state.categories.some((c) => c.id === action.category.id)
         ? state
