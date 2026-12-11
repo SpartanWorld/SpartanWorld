@@ -87,6 +87,8 @@ export interface Budget {
 export interface ExchangeRates {
   USD: number;
   EUR: number;
+  /** Румунський лей — лише для показу курсу. */
+  RON?: number;
   /** Дата курсу YYYY-MM-DD. */
   date: string;
   source: 'nbu' | 'manual';
@@ -253,6 +255,11 @@ export interface FinanceData {
   planOrder?: string[];
   /** Налаштування податків ФОП. */
   tax?: TaxSettings;
+  /**
+   * Звідки брати доходи в аналітиці: 'auto' — з «Надходжень» (оплати клієнтів), якщо за місяць є факт,
+   * інакше з банківських операцій; 'bank' — завжди з банку.
+   */
+  incomeSource?: 'auto' | 'bank';
   /** Правила автокатегорій. */
   rules?: CategoryRule[];
   /** Обʼєднання назв клієнтів. */

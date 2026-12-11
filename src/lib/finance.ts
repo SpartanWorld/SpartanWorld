@@ -162,21 +162,53 @@ export interface CategoryTotal {
  * Дані для підрахунків доходів і витрат: перекази своїх коштів (`internal`) стають переказами
  * і не потрапляють ні в доходи, ні у витрати. Баланси рахуйте з оригінальних даних.
  */
-export function statsView<T extends { transactions: Transaction[] }>(data: T): T {
-  const touched = (t: Transaction) => t.type !== 'transfer' && (t.internal || t.splits?.some((p) => p.internal));
-  if (!data.transactions.some(touched)) return data;
-  return {
-    ...data,
-    transactions: data.transactions.map((t): Transaction => {
-      if (!touched(t)) return t;
-      if (t.internal) return { ...t, type: 'transfer' };
-      // Частини-транзит (рекламний бюджет клієнта тощо) не рахуються: лишаємо тільки свої.
-      const own = t.splits!.filter((p) => !p.internal);
-      if (!own.length) return { ...t, type: 'transfer' };
-      const amount = own.reduce((s, p) => s + p.amount, 0);
-      return { ...t, amount, splits: own.length > 1 ? own : undefined, categoryId: own[0].categoryId ?? t.categoryId, note: own.length === 1 ? own[0].note || t.note : t.note };
-    }),
-  };
+/** Рахунок-замінник для доходів із «Надходжень» в аналітиці. */
+export const INFLOW_ACCOUNT = '__inflows';
+
+/** Місяці, за які доходи беруться з «Надходжень» (є хоч один факт оплати). */
+export function inflowIncomeMonths(data: Pick<FinanceData, 'inflows' | 'incomeSource'>): Set<string> {
+  const months = new Set<string>();
+  if (data.incomeSource === 'bank') return months;
+  for (const x of data.inflows ?? []) if ((x.fact ?? 0) > 0) months.add(x.month);
+  return months;
+}
+
+/**
+ * Дані для аналітики (Огляд, Звіт, Бюджети). Баланси рахуються з повних даних, не з цих.
+ * - перекази своїх і частини-транзит не рахуються;
+ * - за місяці з фактом у «Надходженнях» доходом є саме вони (оплати клієнтів у гривні), а банківські
+ *   зарахування за ці місяці — ні: там перемішані рекламні бюджети клієнтів, обмін валют, перекази тощо.
+ */
+export function statsView<T extends { transactions: Transaction[]; inflows?: FinanceData['inflows']; incomeSource?: FinanceData['incomeSource'] }>(
+  data: T,
+): T {
+  const months = inflowIncomeMonths(data);
+  const touched = (t: Transaction) =>
+    t.type !== 'transfer' && (t.internal || t.splits?.some((p) => p.internal) || (t.type === 'income' && months.has(monthOf(t.date))));
+  if (!months.size && !data.transactions.some(touched)) return data;
+  const transactions = data.transactions.map((t): Transaction => {
+    if (!touched(t)) return t;
+    if (t.internal || (t.type === 'income' && months.has(monthOf(t.date)))) return { ...t, type: 'transfer' };
+    // Частини-транзит (рекламний бюджет клієнта тощо) не рахуються: лишаємо тільки свої.
+    const own = t.splits!.filter((p) => !p.internal);
+    if (!own.length) return { ...t, type: 'transfer' };
+    const amount = own.reduce((s, p) => s + p.amount, 0);
+    return { ...t, amount, splits: own.length > 1 ? own : undefined, categoryId: own[0].categoryId ?? t.categoryId, note: own.length === 1 ? own[0].note || t.note : t.note };
+  });
+  for (const x of data.inflows ?? []) {
+    if (!x.fact || !months.has(x.month)) continue;
+    transactions.push({
+      id: `inflow-${x.id}`,
+      type: 'income',
+      accountId: INFLOW_ACCOUNT,
+      amount: x.fact,
+      date: x.date?.startsWith(x.month) ? x.date : `${x.month}-01`,
+      note: x.client,
+      client: x.client,
+      ...(x.categoryId ? { categoryId: x.categoryId } : {}),
+    });
+  }
+  return { ...data, transactions };
 }
 
 /** Скільки з операції рахується (без частин-транзиту). */

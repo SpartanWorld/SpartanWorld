@@ -5,6 +5,7 @@ import { capitalTotal } from '../lib/capital';
 import { debtTotals } from '../lib/debts';
 import { MonthPicker } from '../components/MonthPicker';
 import { Empty, PageHeader, SummaryTiles } from '../components/ui';
+import { Flag } from '../components/Flag';
 import { useFinance } from '../lib/context';
 import { accountBalance, budgetProgress, formatMoney, monthSummary, sortTransactions, todayISO, totalsByCurrency } from '../lib/finance';
 import { reservesInUAH, totalInUAH } from '../lib/rates';
@@ -108,19 +109,27 @@ export function OverviewPage({ month, onMonthChange, onNavigate }: PageProps) {
         <section className="card rates-card">
           <h2>Курси {data.rates.source === 'nbu' ? 'НБУ' : '(вручну)'}</h2>
           <div className="rates-row">
-            <div>
-              <span className="muted small">Долар</span>
-              <strong>{data.rates.USD.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴</strong>
-            </div>
-            <div>
-              <span className="muted small">Євро</span>
-              <strong>{data.rates.EUR.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴</strong>
-            </div>
-            <div>
-              <span className="muted small">Станом на</span>
-              <strong>{data.rates.date.split('-').reverse().join('.')}</strong>
-            </div>
+            {(
+              [
+                ['USD', 'Долар', '$'],
+                ['EUR', 'Євро', '€'],
+                ['RON', 'Лей', 'lei'],
+              ] as const
+            ).map(([code, name, sign]) =>
+              data.rates?.[code] ? (
+                <div key={code} className="rate">
+                  <Flag code={code} />
+                  <div>
+                    <span className="muted small">
+                      {name} · {sign}
+                    </span>
+                    <strong>{data.rates[code]!.toLocaleString('uk-UA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₴</strong>
+                  </div>
+                </div>
+              ) : null,
+            )}
           </div>
+          <p className="muted small">Станом на {data.rates.date.split('-').reverse().join('.')}</p>
         </section>
       )}
 

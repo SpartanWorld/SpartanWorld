@@ -112,8 +112,10 @@ describe('rates', () => {
 
   it('knows when rates are stale', () => {
     expect(ratesAreStale(undefined, '2026-12-07')).toBe(true);
-    expect(ratesAreStale(rates, '2026-12-07')).toBe(false);
-    expect(ratesAreStale(rates, '2026-12-08')).toBe(true);
+    expect(ratesAreStale({ ...rates, RON: 9.4 }, '2026-12-07')).toBe(false);
+    // Старий запис без лея оновлюємо один раз.
+    expect(ratesAreStale(rates, '2026-12-07')).toBe(true);
+    expect(ratesAreStale({ ...rates, RON: 9.4 }, '2026-12-08')).toBe(true);
     expect(ratesAreStale({ ...rates, source: 'manual' }, '2027-01-01')).toBe(false);
   });
 });

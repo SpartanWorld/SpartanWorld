@@ -694,7 +694,11 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .chart .lbl-expense { fill: var(--red); }
 .rates-card h2 { margin: 0 0 10px; }
 .rates-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.rates-row > div { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.rates-row > .rate { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+.rates-row > .rate > div { display: flex; flex-direction: column; gap: 2px; }
+.rates-card > p { margin: 8px 0 0; }
+.income-source { align-items: center; margin: 4px 0 8px; }
+.link-btn.inline { display: inline; padding: 0; font-size: inherit; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
 .rates-row strong { font-variant-numeric: tabular-nums; font-size: 1.1rem; }
 .inline-text { cursor: text; border-radius: 6px; padding: 2px 3px; margin: -2px -3px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inline-text:hover { background: var(--surface-2); }

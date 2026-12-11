@@ -10,6 +10,7 @@ import { Empty, PageHeader, SummaryTiles } from '../components/ui';
 import { useFinance } from '../lib/context';
 import {
   todayISO,
+  inflowIncomeMonths,
   ownAmount,
   expandSplits,
   expensesByCategory,
@@ -48,7 +49,7 @@ function shortMonthYear(m: string) {
   return `${name.slice(0, 3).toLowerCase()} ${year}`;
 }
 
-export function ReportPage({ month, onMonthChange, initialView }: PageProps) {
+export function ReportPage({ month, onMonthChange, initialView, onNavigate }: PageProps) {
   const { data: raw, stats: data, dispatch } = useFinance();
   const [showIncome, setShowIncome] = useState(initialView === 'income');
   // Перехід з Огляду: одразу показуємо потрібний блок.
@@ -189,6 +190,7 @@ export function ReportPage({ month, onMonthChange, initialView }: PageProps) {
           cats={cats}
           editTx={editTx}
           setEditTx={setEditTx}
+          onInflows={() => onNavigate('budgets', 'inflows')}
           onToggle={(id, internal) => {
             const t = raw.transactions.find((x) => x.id === id);
             if (t) dispatch({ type: 'transaction/upsert', transaction: { ...t, internal } });
@@ -334,16 +336,27 @@ function IncomeCard({
   editTx,
   setEditTx,
   onToggle,
+  onInflows,
 }: {
   period: Period;
   cats: Set<string>;
   editTx: string | null;
   setEditTx: (id: string | null) => void;
   onToggle: (id: string, internal: boolean) => void;
+  onInflows: () => void;
 }) {
-  const { data } = useFinance();
+  const { data, dispatch } = useFinance();
+  const [showBank, setShowBank] = useState(false);
+  const fromInflows = inflowIncomeMonths(data);
+  const periodMonths = monthsOf(period).filter((m) => fromInflows.has(m));
+  const inflowRows = (data.inflows ?? [])
+    .filter((x) => x.fact && periodMonths.includes(x.month))
+    .sort((a, b) => (a.date ?? a.month).localeCompare(b.date ?? b.month));
+  const inflowSum = inflowRows.reduce((s, x) => s + (x.fact ?? 0), 0);
+  const allBank = periodMonths.length === monthsOf(period).length;
   const txs = data.transactions
     .filter((t) => t.type === 'income' && inPeriod(t.date, period))
+    .filter((t) => !periodMonths.includes(t.date.slice(0, 7)) || showBank)
     .filter((t) => cats.size === 0 || cats.has(t.categoryId ?? NONE))
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.amount - a.amount));
   const groups = data.accounts
@@ -353,11 +366,47 @@ function IncomeCard({
   return (
     <section className="card income-card" id="income-card">
       <h2>З чого складаються доходи</h2>
-      <p className="muted small">
+      <div className="chip-wrap income-source" role="tablist" aria-label="Звідки брати доходи">
+        <span className="muted small">Доходи рахувати:</span>
+        <button role="tab" aria-selected={data.incomeSource !== 'bank'} className={`chip${data.incomeSource !== 'bank' ? ' on' : ''}`} onClick={() => dispatch({ type: 'incomeSource/set', value: 'auto' })}>
+          з «Надходжень»
+        </button>
+        <button role="tab" aria-selected={data.incomeSource === 'bank'} className={`chip${data.incomeSource === 'bank' ? ' on' : ''}`} onClick={() => dispatch({ type: 'incomeSource/set', value: 'bank' })}>
+          з банку
+        </button>
+      </div>
+      {periodMonths.length > 0 && (
+        <div className="income-group">
+          <div className="income-group-head">
+            <strong className="grow">Оплати клієнтів («Надходження»)</strong>
+            <strong className="amount">{formatMoney(inflowSum)}</strong>
+          </div>
+          <ul className="cat-txs">
+            {inflowRows.map((x) => (
+              <li key={x.id}>
+                <span className="muted">{x.date ? `${x.date.slice(8, 10)}.${x.date.slice(5, 7)}` : x.month.slice(5, 7)}</span>
+                <span className="grow ellipsis">{x.client}</span>
+                <span className="amount">{formatMoney(x.fact ?? 0)}</span>
+              </li>
+            ))}
+          </ul>
+          <button className="btn text" onClick={onInflows}>
+            Відкрити «Надходження» ›
+          </button>
+          <p className="muted small">
+            {allBank ? 'За цей період' : `За ${periodMonths.length === 1 ? 'цей місяць' : 'ці місяці'}`} доходом вважаються оплати клієнтів із «Надходжень».
+            Зарахування на рахунки (рекламні бюджети клієнтів, обмін валют, перекази) не додаються.{' '}
+            <button className="link-btn inline" onClick={() => setShowBank(!showBank)}>
+              {showBank ? 'Сховати зарахування на рахунки' : 'Показати зарахування на рахунки'}
+            </button>
+          </p>
+        </div>
+      )}
+      {(!allBank || showBank) && <p className="muted small">
         Зняття з банок, перекази між своїми картками, скасування й повернення покупок не рахуються доходом. Натисніть «Не дохід», якщо бачите таку операцію. Якщо лише частина платежу ваша (решта — рекламний бюджет клієнта), відкрийте операцію і розбийте її.
         {hidden > 0 && ` Уже не враховано: ${hidden}.`}
-      </p>
-      {groups.length === 0 && <Empty>Доходів за цей період немає.</Empty>}
+      </p>}
+      {groups.length === 0 && periodMonths.length === 0 && <Empty>Доходів за цей період немає.</Empty>}
       {groups.map(({ account, items }) => {
         const counted = items.reduce((s, t) => s + ownAmount(t), 0);
         return (

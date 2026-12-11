@@ -105,7 +105,7 @@ export function looksInternalIncome(t: Transaction): boolean {
   if (t.type !== 'income') return false;
   const note = t.note ?? '';
   if (JAR.test(note) || REFUND.test(note)) return true;
-  return !!t.importKey?.startsWith('mono:') && OWN_WORDS.test(note);
+  return !!t.importKey?.startsWith('mono:') && (OWN_WORDS.test(note) || FX_WORDS.test(note));
 }
 
 const days = (a: string, b: string) => (Date.parse(a) - Date.parse(b)) / DAY;

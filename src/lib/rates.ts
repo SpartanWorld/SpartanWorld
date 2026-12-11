@@ -13,9 +13,10 @@ export function parseNbuRates(json: unknown): ExchangeRates | null {
   const usd = find('USD');
   const eur = find('EUR');
   if (!usd || !eur) return null;
+  const ron = find('RON');
   const [d, m, y] = String(usd.exchangedate).split('.');
   const date = y && m && d ? `${y}-${m}-${d}` : '';
-  return { USD: usd.rate, EUR: eur.rate, date, source: 'nbu' };
+  return { USD: usd.rate, EUR: eur.rate, ...(ron ? { RON: ron.rate } : {}), date, source: 'nbu' };
 }
 
 export async function fetchNbuRates(fetchImpl: typeof fetch = fetch): Promise<ExchangeRates> {
@@ -55,7 +56,7 @@ export function totalInUAH(
 }
 
 export function ratesAreStale(rates: ExchangeRates | undefined, today: string): boolean {
-  return !rates || (rates.source === 'nbu' && rates.date < today);
+  return !rates || (rates.source === 'nbu' && (rates.date < today || rates.RON === undefined));
 }
 
 /** Запаси: сума рахунків, виключених із загального балансу, у гривні (без курсу валюта не враховується). */
