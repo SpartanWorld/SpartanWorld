@@ -21,11 +21,22 @@ function compact(cents: number) {
   return Math.round(cents / 100).toLocaleString('uk-UA');
 }
 
-/** Стовпчики доходів і витрат по місяцях. Наведення або дотик показує суми місяця. */
-export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[]; currency?: CurrencyCode }) {
+/** Стовпчики доходів і витрат по місяцях. Наведення показує суми місяця, натискання відкриває його доходи чи витрати. */
+export function TrendChart({
+  points,
+  currency = 'UAH',
+  onOpen,
+}: {
+  points: TrendPoint[];
+  currency?: CurrencyCode;
+  /** Натиснули на доходи чи витрати місяця. */
+  onOpen?: (month: string, kind: 'income' | 'expense') => void;
+}) {
   const lastWithData = points.reduce((acc, p, i) => (p.income || p.expense ? i : acc), points.length - 1);
-  const [selected, setSelected] = useState<number | null>(null);
-  const active = selected ?? lastWithData;
+  const [selected, setSelected] = useState<string | null>(null);
+  // Памʼятаємо місяць, а не позицію: після переходу графік зсувається.
+  const at = points.findIndex((p) => p.month === selected);
+  const active = at >= 0 ? at : lastWithData;
   const max = Math.max(1, ...points.flatMap((p) => [p.income, p.expense]));
   const slot = W / points.length;
   const bar = Math.min(28, slot / 3);
@@ -40,7 +51,6 @@ export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[];
         viewBox={`0 0 ${W} ${H}`}
         role="img"
         aria-label="Доходи та витрати по місяцях"
-        onMouseLeave={() => setSelected(null)}
       >
         <line x1={0} x2={W} y1={plotH} y2={plotH} className="axis" />
         {points.map((p, i) => {
@@ -51,10 +61,9 @@ export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[];
             <g
               key={p.month}
               className={`trend-group${i === active ? ' active' : ''}`}
-              onMouseEnter={() => setSelected(i)}
-              onClick={() => setSelected(i)}
+              onMouseEnter={() => setSelected(p.month)}
+              onClick={() => setSelected(p.month)}
             >
-              <rect x={slot * i} y={0} width={slot} height={H} className="hit" />
               <rect x={cx - bar - 1} y={plotH - hi} width={bar} height={hi} rx={3} className="bar-income" />
               <rect x={cx + 1} y={plotH - he} width={bar} height={he} rx={3} className="bar-expense" />
               {showLabels && (p.income > 0 || p.expense > 0) && (
@@ -75,6 +84,13 @@ export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[];
               <text x={cx} y={H - 6} textAnchor="middle" className="tick">
                 {shortMonth(p.month)}
               </text>
+              {/* Ліва половина місяця — доходи, права — витрати: так легше влучити пальцем. */}
+              <rect x={slot * i} y={0} width={slot / 2} height={H} className="hit" onClick={() => onOpen?.(p.month, 'income')}>
+                <title>{`Доходи: ${monthTitle(p.month)}`}</title>
+              </rect>
+              <rect x={cx} y={0} width={slot / 2} height={H} className="hit" onClick={() => onOpen?.(p.month, 'expense')}>
+                <title>{`Витрати: ${monthTitle(p.month)}`}</title>
+              </rect>
             </g>
           );
         })}
@@ -82,12 +98,12 @@ export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[];
       {cur && (
         <div className="trend-detail" aria-live="polite">
           <span className="trend-month">{monthTitle(cur.month)}</span>
-          <span>
-            <i className="swatch bar-income" /> {formatMoney(cur.income, currency)}
-          </span>
-          <span>
-            <i className="swatch bar-expense" /> {formatMoney(cur.expense, currency)}
-          </span>
+          <button onClick={() => onOpen?.(cur.month, 'income')} title="Відкрити доходи місяця">
+            <i className="swatch bar-income" /> {formatMoney(cur.income, currency)} ›
+          </button>
+          <button onClick={() => onOpen?.(cur.month, 'expense')} title="Відкрити витрати місяця">
+            <i className="swatch bar-expense" /> {formatMoney(cur.expense, currency)} ›
+          </button>
           <span className={cur.income - cur.expense >= 0 ? 'positive' : 'negative'}>
             Залишок {formatMoney(cur.income - cur.expense, currency)}
           </span>
@@ -100,7 +116,7 @@ export function TrendChart({ points, currency = 'UAH' }: { points: TrendPoint[];
         <span>
           <i className="swatch bar-expense" /> Витрати
         </span>
-        <span className="muted">Наведіть або торкніться місяця</span>
+        <span className="muted">Натисніть на стовпчик, щоб відкрити місяць</span>
       </div>
     </div>
   );

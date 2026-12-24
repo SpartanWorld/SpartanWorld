@@ -451,8 +451,9 @@ input:focus, select:focus { outline: 2px solid var(--green-bar); outline-offset:
 
 /* План місяця (таблиця бюджету) */
 .plan { display: flex; flex-direction: column; gap: 12px; }
-.plan-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; }
-.plan-summary > div { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 8px 10px; }
+.plan-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+@media (max-width: 640px) { .plan-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.plan-summary > div, .plan-summary > button { display: flex; flex-direction: column; gap: 2px; background: var(--surface-2); border-radius: 12px; padding: 8px 10px; }
 .plan-summary strong { font-size: 1.02rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .plan-table { display: flex; flex-direction: column; }
 .plan-head, .plan-row { display: grid; grid-template-columns: minmax(0, 1fr) 64px 64px 30px; gap: 6px; align-items: center; }
@@ -669,7 +670,7 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .tax-q-row.clickable:hover { background: var(--surface-2); }
 .tax-q-row.sel { background: var(--surface-2); border-radius: 8px; }
 .chip.sm { padding: 4px 10px; font-size: 0.82rem; }
-.income-strip > div { background: var(--green-soft, var(--surface-2)); }
+.income-strip > button { background: var(--green-soft, var(--surface-2)); }
 .muted.tiny { font-size: 0.72rem; }
 .tax-head { flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .account-card.grouped { flex-wrap: wrap; }
@@ -739,3 +740,33 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .split-row .split-internal input { width: auto; padding: 0; }
 .form .split-row label.split-internal { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: var(--text); }
 .form .split-row label.split-internal input { width: 18px; height: 18px; flex: none; margin: 0; }
+
+
+.icon-btn.xs { width: 24px; height: 24px; display: inline-grid; vertical-align: middle; color: var(--muted); }
+.icon-btn.xs svg { width: 13px; height: 13px; }
+/* Бюджет: деталі плиток, розділення надходжень, перетягування пунктів */
+.plan-summary > button { justify-content: flex-start; min-width: 0; }
+.income-details { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
+.income-details h3 { margin: 0 0 6px; font-size: 1rem; }
+.income-details h3:not(:first-child) { margin-top: 14px; }
+.income-details ul { list-style: none; margin: 0; padding: 0; }
+.income-details li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.income-details li.sum { font-weight: 800; }
+.income-details li strong { white-space: nowrap; }
+.income-details li .parts { display: block; }
+.income-details p { margin: 8px 0 0; }
+.inflow-split { grid-column: 1 / -1; border: 1.5px solid var(--border); border-radius: 12px; margin: 0; padding: 10px 12px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; min-width: 0; }
+.inflow-split legend { font-size: 0.85rem; font-weight: 700; padding: 0 6px; }
+.inflow-split label { justify-content: flex-end; }
+.inflow-split p { grid-column: 1 / -1; margin: 0; }
+.inflow-parts { font-size: 0.78rem; color: var(--muted); font-weight: 500; }
+.chart svg { user-select: none; -webkit-user-select: none; }
+.trend-detail button { font-weight: 700; font-variant-numeric: tabular-nums; }
+.trend-detail button:hover { text-decoration: underline; text-underline-offset: 3px; }
+#all-cats, #income-card { scroll-margin-top: 92px; }
+.plan-row.sub { padding-left: 19px; }
+.plan-row.sub .plan-name .drag-handle { display: inline-grid; vertical-align: middle; margin-right: 2px; height: 24px; }
+.plan-row.sub.moving { opacity: 0.45; }
+.plan-row.sub.drop-before { box-shadow: 0 -2px 0 var(--green-bar); }
+.plan-group.drop-into { background: var(--surface-2); border-radius: 10px; }
+.plan-group.drop-end { box-shadow: 0 2px 0 var(--green-bar); }

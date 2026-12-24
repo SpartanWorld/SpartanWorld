@@ -1,8 +1,10 @@
-import { Copy, FileCheck2, Plus, Trash2 } from 'lucide-react';
+import { Copy, FileCheck2, GripVertical, Plus, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useFinance } from '../lib/context';
 import { centsToInput, formatMonth, newId, parseAmount, shiftMonth, todayISO } from '../lib/finance';
 import { clientNames, clientTotals, inflowTotals, inflowsOf, planUAH, sourceLabel, sourceOptions } from '../lib/inflows';
+import { planTransit } from '../lib/inflowSplit';
+import { useDragOrder } from '../lib/useDragOrder';
 import { AddableSelect, CategorySelect } from './AddableSelect';
 import type { CurrencyCode, Inflow } from '../lib/types';
 import { Cell, Tick } from './PlanView';
@@ -19,6 +21,9 @@ interface Draft {
   date: string;
   amount: string;
   currency: CurrencyCode;
+  /** Рекламний бюджет клієнта і моя частина; разом дають `amount`. */
+  transit: string;
+  own: string;
   fact: string;
   source: string;
   categoryId: string;
@@ -34,6 +39,8 @@ function toDraft(x: Inflow): Draft {
     date: x.date ?? '',
     amount: centsToInput(x.amount),
     currency: x.currency,
+    transit: x.transit ? centsToInput(planTransit(x)) : '',
+    own: x.transit ? centsToInput(x.amount - planTransit(x)) : '',
     fact: x.fact != null ? centsToInput(x.fact) : '',
     source: sourceLabel(x.source),
     categoryId: x.categoryId ?? '',
@@ -41,6 +48,15 @@ function toDraft(x: Inflow): Draft {
     paid: !!x.paid,
     note: x.note ?? '',
   };
+}
+
+const ownNote = (all: number, own: number) => (all !== own ? <span className="muted tiny">мої послуги {num(own)}</span> : null);
+
+/** Решта суми: total − part (порожньо, якщо не рахується). */
+function restOf(total: string, part: string): string {
+  const a = parseAmount(total);
+  const b = parseAmount(part);
+  return a === null || b === null || b > a ? '' : centsToInput(a - b);
 }
 
 export function InflowsView({ month }: { month: string }) {
@@ -58,6 +74,12 @@ export function InflowsView({ month }: { month: string }) {
   const year = Number(month.slice(0, 4));
   const yearClients = clientTotals(data, year);
 
+  const dnd = useDragOrder(
+    items.map((x) => x.id),
+    (order) => dispatch({ type: 'inflows/reorder', order }),
+  );
+  const shown = dnd.order.map((id) => items.find((x) => x.id === id)!).filter(Boolean);
+
   const save = (x: Inflow) => dispatch({ type: 'inflow/upsert', inflow: x });
 
   function togglePaid(x: Inflow) {
@@ -72,6 +94,8 @@ export function InflowsView({ month }: { month: string }) {
       date: today.startsWith(month) ? today : `${month}-01`,
       amount: '',
       currency: 'UAH',
+      transit: '',
+      own: '',
       fact: '',
       source: 'ФОП',
       categoryId: '',
@@ -90,21 +114,30 @@ export function InflowsView({ month }: { month: string }) {
     if (!client) return setError('Вкажіть клієнта.');
     if (amount === null || amount < 0) return setError('Вкажіть суму плану.');
     if (draft.fact.trim() && fact === null) return setError('Перевірте факт.');
+    const transit = draft.transit.trim() ? parseAmount(draft.transit) : 0;
+    if (transit === null || transit < 0) return setError('Перевірте рекламний бюджет.');
+    if (transit > amount) return setError('Рекламний бюджет більший за всю суму.');
     const date = draft.date || undefined;
-    save({
+    const prevItem = draft.id ? (data.inflows ?? []).find((x) => x.id === draft.id) : undefined;
+    const planned: Inflow = {
       id: draft.id ?? newId(),
       month: date ? date.slice(0, 7) : month,
       client,
       date,
       amount,
       currency: draft.currency,
+      transit: transit || undefined,
+      order: prevItem?.order,
       fact: fact ?? undefined,
       paid: draft.paid || undefined,
       invoiced: draft.invoiced || draft.paid || undefined,
       source: draft.source || undefined,
       categoryId: draft.categoryId || undefined,
       note: draft.note.trim() || undefined,
-    });
+    };
+    // «Оплачено» без факту: вважаємо, що зайшло за планом.
+    if (planned.paid && planned.fact === undefined) planned.fact = planUAH(planned, data) ?? undefined;
+    save(planned);
     setDraft(null);
   }
 
@@ -128,7 +161,7 @@ export function InflowsView({ month }: { month: string }) {
         <label>
           Сума до оплати (₴, $ або €)
           <span className="inline-pair">
-            <input inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} placeholder="0" />
+            <input inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value, own: draft.transit ? restOf(e.target.value, draft.transit) : '' })} placeholder="0" />
             <select value={draft.currency} onChange={(e) => setDraft({ ...draft, currency: e.target.value as CurrencyCode })} aria-label="Валюта плану">
               <option value="UAH">₴</option>
               <option value="USD">$</option>
@@ -141,6 +174,28 @@ export function InflowsView({ month }: { month: string }) {
             За сьогоднішнім курсом НБУ ≈ {num(Math.round((parseAmount(draft.amount)! * (draft.currency === 'USD' ? data.rates.USD : data.rates.EUR))))} ₴. У день оплати впишіть у «Факт», скільки зайшло в гривні.
           </p>
         ) : null}
+        <fieldset className="wide inflow-split">
+          <legend>З чого складається сума, {SYM[draft.currency]}</legend>
+          <label>
+            Рекламний бюджет клієнта
+            <input
+              inputMode="decimal"
+              value={draft.transit}
+              onChange={(e) => setDraft({ ...draft, transit: e.target.value, own: e.target.value.trim() ? restOf(draft.amount, e.target.value) : '' })}
+              placeholder="0"
+            />
+          </label>
+          <label>
+            Мої послуги
+            <input
+              inputMode="decimal"
+              value={draft.own}
+              onChange={(e) => setDraft({ ...draft, own: e.target.value, transit: e.target.value.trim() ? restOf(draft.amount, e.target.value) : '' })}
+              placeholder={draft.amount || '0'}
+            />
+          </label>
+          <p className="muted small">Впишіть одну з частин, друга порахується сама. Рекламний бюджет не враховується в доходах і в бюджеті; податок ФОП рахується з усієї суми.</p>
+        </fieldset>
         <label>
           Факт, ₴
           <input inputMode="decimal" value={draft.fact} onChange={(e) => setDraft({ ...draft, fact: e.target.value })} placeholder="Скільки зайшло" />
@@ -180,6 +235,7 @@ export function InflowsView({ month }: { month: string }) {
           Оплачено
         </label>
       </div>
+      {draft.fact.trim() && !draft.paid && <p className="muted small">Факт піде в «Надійшло», коли поставите «Оплачено».</p>}
       {error && <p className="error">{error}</p>}
       <div className="actions">
         {draft.id && (
@@ -213,14 +269,17 @@ export function InflowsView({ month }: { month: string }) {
           <div>
             <span className="muted small">План</span>
             <strong>{num(totals.plan)} ₴</strong>
+            {ownNote(totals.plan, totals.ownPlan)}
           </div>
           <div>
             <span className="muted small">Факт</span>
             <strong className="positive">{num(totals.fact)} ₴</strong>
+            {ownNote(totals.fact, totals.ownFact)}
           </div>
           <div>
             <span className="muted small">Очікується</span>
             <strong>{num(totals.pending)} ₴</strong>
+            {ownNote(totals.pending, totals.ownPending)}
           </div>
           {totals.count > 0 && (
             <div>
@@ -242,11 +301,16 @@ export function InflowsView({ month }: { month: string }) {
               <span>Факт</span>
               <span>✓</span>
             </div>
-            {items.map((x) => {
+            {shown.map((x) => {
+              const transit = planTransit(x);
               const late = !x.paid && !!x.date && x.date <= today;
               return (
-                <div key={x.id} className={`plan-group${x.paid ? ' done' : ''}`}>
+                <div key={x.id} ref={dnd.ref(x.id)} className={`plan-group${x.paid ? ' done' : ''}${dnd.dragging === x.id ? ' dragging' : ''}`}>
                   <div className="plan-row cat" role="row">
+                    <div className="plan-name">
+                    <span className="drag-handle" aria-label={`Перетягнути «${x.client}»`} title="Затисніть і перетягніть" {...dnd.handle(x.id)}>
+                      <GripVertical size={14} aria-hidden />
+                    </span>
                     <button className="plan-open inflow-open" onClick={() => (setError(''), setDraft(toDraft(x)))}>
                       <span className="inflow-client">{x.client}</span>
                       <span className={`inflow-meta${late ? ' late' : ''}`}>
@@ -258,7 +322,13 @@ export function InflowsView({ month }: { month: string }) {
                           </i>
                         )}
                       </span>
+                      {transit > 0 && (
+                        <span className="inflow-parts">
+                          мої {num(x.amount - transit)} {SYM[x.currency]} · реклама {num(transit)} {SYM[x.currency]}
+                        </span>
+                      )}
                     </button>
+                    </div>
                     <span className="plan-num inflow-plan">
                       {x.currency === 'UAH' ? (
                         num(x.amount)
@@ -273,8 +343,8 @@ export function InflowsView({ month }: { month: string }) {
                       value={x.fact ?? 0}
                       editable
                       label={`Факт ${x.client}`}
-                      className={x.fact ? 'positive' : ''}
-                      onSave={(v) => save({ ...x, fact: v ?? undefined, paid: v ? x.paid : x.paid })}
+                      className={x.fact ? (x.paid ? 'positive' : 'muted') : ''}
+                      onSave={(v) => save({ ...x, fact: v ?? undefined, ...(v ? { paid: true, invoiced: true } : {}) })}
                     />
                     <Tick on={!!x.paid} onClick={() => togglePaid(x)} label={`Оплачено: ${x.client}`} />
                   </div>
@@ -305,7 +375,7 @@ export function InflowsView({ month }: { month: string }) {
           </div>
         )}
         <p className="muted small plan-hint">
-          Заповнюється вручну. У дату плану дзвіночок нагадає виставити рахунок. ✓ — оплачено (факт підставиться з плану, його можна змінити подвійним натисканням).
+          Заповнюється вручну. Натисніть на клієнта, щоб розділити суму на свої послуги й рекламний бюджет. Перетягніть ⠿, щоб змінити порядок. У дату плану дзвіночок нагадає виставити рахунок. ✓ — оплачено (факт підставиться з плану, його можна змінити подвійним натисканням).
         </p>
       </section>
 

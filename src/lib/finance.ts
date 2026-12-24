@@ -1,3 +1,4 @@
+import { received, receivedOwn } from './inflowSplit';
 import type {
   Account,
   Budget,
@@ -165,11 +166,11 @@ export interface CategoryTotal {
 /** Рахунок-замінник для доходів із «Надходжень» в аналітиці. */
 export const INFLOW_ACCOUNT = '__inflows';
 
-/** Місяці, за які доходи беруться з «Надходжень» (є хоч один факт оплати). */
+/** Місяці, за які доходи беруться з «Надходжень» (є хоч одна оплата). */
 export function inflowIncomeMonths(data: Pick<FinanceData, 'inflows' | 'incomeSource'>): Set<string> {
   const months = new Set<string>();
   if (data.incomeSource === 'bank') return months;
-  for (const x of data.inflows ?? []) if ((x.fact ?? 0) > 0) months.add(x.month);
+  for (const x of data.inflows ?? []) if (received(x) > 0) months.add(x.month);
   return months;
 }
 
@@ -196,12 +197,14 @@ export function statsView<T extends { transactions: Transaction[]; inflows?: Fin
     return { ...t, amount, splits: own.length > 1 ? own : undefined, categoryId: own[0].categoryId ?? t.categoryId, note: own.length === 1 ? own[0].note || t.note : t.note };
   });
   for (const x of data.inflows ?? []) {
-    if (!x.fact || !months.has(x.month)) continue;
+    // Рекламний бюджет клієнта в складі оплати — не дохід.
+    const own = receivedOwn(x);
+    if (!own || !months.has(x.month)) continue;
     transactions.push({
       id: `inflow-${x.id}`,
       type: 'income',
       accountId: INFLOW_ACCOUNT,
-      amount: x.fact,
+      amount: own,
       date: x.date?.startsWith(x.month) ? x.date : `${x.month}-01`,
       note: x.client,
       client: x.client,

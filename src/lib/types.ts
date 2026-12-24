@@ -174,6 +174,10 @@ export interface Inflow {
   /** План, у копійках валюти `currency`. */
   amount: Cents;
   currency: CurrencyCode;
+  /** Частина `amount`, що не є моїм доходом: рекламний бюджет клієнта (та сама валюта). */
+  transit?: Cents;
+  /** Порядок у списку після ручного перетягування; без нього — за датою. */
+  order?: number;
   /** Фактично отримано, копійки UAH. */
   fact?: Cents;
   paid?: boolean;

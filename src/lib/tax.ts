@@ -1,3 +1,4 @@
+import { received } from './inflowSplit';
 import { expandSplits, monthOf } from './finance';
 import type { Cents, FinanceData, TaxSettings, Transaction } from './types';
 
@@ -84,9 +85,10 @@ export function fopIncomeByMonth(data: FinanceData, settings: TaxSettings): Map<
   // Ручні «Надходження» на ФОП точніші за банківські операції: якщо за місяць вони є, беремо їх.
   const manual = new Map<string, Cents>();
   for (const x of data.inflows ?? []) {
-    if (!x.fact || !/^(fop|фоп)$/i.test(x.source ?? '')) continue;
+    const got = received(x);
+    if (!got || !/^(fop|фоп)$/i.test(x.source ?? '')) continue;
     const m = x.date ? monthOf(x.date) : x.month;
-    manual.set(m, (manual.get(m) ?? 0) + x.fact);
+    manual.set(m, (manual.get(m) ?? 0) + got);
   }
   for (const [m, v] of manual) result.set(m, v);
   return result;

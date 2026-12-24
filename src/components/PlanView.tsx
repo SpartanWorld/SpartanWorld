@@ -9,6 +9,7 @@ import { CategoryIcon } from '../lib/icons';
 import { Empty } from './ui';
 import { CategorySelect } from './AddableSelect';
 import { InlineText } from './InlineText';
+import { IncomeDetails, type IncomeTile } from './IncomeDetails';
 
 /** 12 345,6 ₴ → «12 346» (без символу, щоб таблиця була вузькою). */
 function num(cents: number) {
@@ -96,13 +97,14 @@ export function Tick({ on, onClick, label }: { on: boolean; onClick: () => void;
 }
 
 /** Бюджет місяця у форматі таблиці: рядки плану, факт з операцій і позначка «оплачено». */
-export function PlanView({ month }: { month: string }) {
+export function PlanView({ month, onView }: { month: string; onView: (v: 'inflows' | 'taxes') => void }) {
   const { data, stats, dispatch } = useFinance();
   const table = planTable(stats, month);
   const money = incomeBreakdown(stats, month, data);
   const planNoTax = table.rows.filter((r) => !/податк/i.test(r.category?.name ?? '')).reduce((sum, r) => sum + r.plan, 0);
   const free = money.net - planNoTax;
   const [open, setOpen] = useState<Set<string>>(new Set());
+  const [tile, setTile] = useState<IncomeTile | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState('');
   const sources = planMonths(data).filter((m) => m !== month);
@@ -151,6 +153,41 @@ export function PlanView({ month }: { month: string }) {
       dispatch({ type: 'planOrder/set', order: [...drag.order, ...rest] });
     }
     setDrag(null);
+  }
+
+  // Перетягування пунктів плану: у межах категорії та між категоріями.
+  const itemRefs = useRef(new Map<string, HTMLDivElement>());
+  const [move, setMove] = useState<{ id: string; categoryId: string; beforeId: string | null } | null>(null);
+
+  function moveItem(e: ReactPointerEvent<HTMLElement>) {
+    if (!move) return;
+    const y = e.clientY;
+    if (y < 110) window.scrollBy(0, -12);
+    else if (y > window.innerHeight - 110) window.scrollBy(0, 12);
+    const target = table.rows.find((r) => {
+      const box = rowRefs.current.get(r.categoryId)?.getBoundingClientRect();
+      return box && y >= box.top && y < box.bottom;
+    });
+    if (!target) return;
+    const before = target.items.find(({ item }) => {
+      const box = item.id !== move.id && itemRefs.current.get(item.id)?.getBoundingClientRect();
+      return box && y < box.top + box.height / 2;
+    });
+    // На згорнуту категорію чи її заголовок без видимих пунктів — у кінець.
+    const beforeId = before?.item.id ?? null;
+    if (target.categoryId !== move.categoryId || beforeId !== move.beforeId) setMove({ ...move, categoryId: target.categoryId, beforeId });
+  }
+
+  function endMove() {
+    if (!move) return;
+    const from = items.find((i) => i.id === move.id);
+    const siblings = items.filter((i) => i.categoryId === move.categoryId);
+    const next = siblings[siblings.findIndex((i) => i.id === move.id) + 1]?.id ?? null;
+    if (from && (from.categoryId !== move.categoryId || next !== move.beforeId)) {
+      dispatch({ type: 'plan/move', id: move.id, categoryId: move.categoryId, beforeId: move.beforeId });
+      if (from.categoryId !== move.categoryId) setOpen(new Set(open).add(move.categoryId));
+    }
+    setMove(null);
   }
 
   function assign(txId: string, itemId: string) {
@@ -248,24 +285,22 @@ export function PlanView({ month }: { month: string }) {
   return (
     <section className="card plan">
       <div className="plan-summary income-strip" title={money.source === 'inflows' ? 'З вкладки «Надходження»' : 'З доходів на рахунках'}>
-        <div>
-          <span className="muted small">Надійшло</span>
-          <strong className="positive">{num(money.income)} ₴</strong>
-          {money.expected > 0 && <span className="muted tiny">+ {num(money.expected)} очікується</span>}
-        </div>
-        <div>
-          <span className="muted small">Податки</span>
-          <strong>{num(money.tax)} ₴</strong>
-        </div>
-        <div>
-          <span className="muted small">Чистими</span>
-          <strong>{num(money.net)} ₴</strong>
-        </div>
-        <div>
-          <span className="muted small">{free >= 0 ? 'Вільно після плану' : 'Бракує на план'}</span>
-          <strong className={free >= 0 ? 'positive' : 'negative'}>{num(Math.abs(free))} ₴</strong>
-        </div>
+        {(
+          [
+            ['income', 'Надійшло', money.income, 'positive'],
+            ['tax', 'Податки', money.tax, ''],
+            ['net', 'Чистими', money.net, ''],
+            ['free', free >= 0 ? 'Вільно після плану' : 'Бракує на план', Math.abs(free), free >= 0 ? 'positive' : 'negative'],
+          ] as Array<[IncomeTile, string, number, string]>
+        ).map(([id, label, value, tone]) => (
+          <button key={id} className={`tile-btn${tile === id ? ' on' : ''}`} aria-expanded={tile === id} onClick={() => setTile(tile === id ? null : id)}>
+            <span className="muted small">{label} ›</span>
+            <strong className={tone}>{num(value)} ₴</strong>
+            {id === 'income' && money.expected > 0 && <span className="muted tiny">+ {num(money.expected)} очікується</span>}
+          </button>
+        ))}
       </div>
+      {tile && <IncomeDetails tile={tile} month={month} money={money} planned={planNoTax} onView={onView} />}
       <div className="plan-summary">
         <div>
           <span className="muted small">План</span>
@@ -312,7 +347,9 @@ export function PlanView({ month }: { month: string }) {
                   if (el) rowRefs.current.set(row.categoryId, el);
                   else rowRefs.current.delete(row.categoryId);
                 }}
-                className={`plan-group${row.done ? ' done' : ''}${drag?.id === row.categoryId ? ' dragging' : ''}`}
+                className={`plan-group${row.done ? ' done' : ''}${drag?.id === row.categoryId ? ' dragging' : ''}${
+                  move?.categoryId === row.categoryId ? (move.beforeId ? ' drop-into' : ' drop-into drop-end') : ''
+                }`}
               >
                 <div className="plan-row cat" role="row">
                   <div className="plan-name">
@@ -363,8 +400,32 @@ export function PlanView({ month }: { month: string }) {
                   row.items
                     .filter(({ item }) => !single || item.name)
                     .map(({ item, fact, manual }) => (
-                      <div key={item.id} className={`plan-row sub${item.done ? ' done' : ''}`} role="row">
+                      <div
+                        key={item.id}
+                        ref={(el) => {
+                          if (el) itemRefs.current.set(item.id, el);
+                          else itemRefs.current.delete(item.id);
+                        }}
+                        className={`plan-row sub${item.done ? ' done' : ''}${move?.id === item.id ? ' moving' : ''}${move?.beforeId === item.id ? ' drop-before' : ''}`}
+                        role="row"
+                      >
                         <span className="plan-name">
+                          <span
+                            className="drag-handle"
+                            aria-label={`Перетягнути «${item.name ?? ''}»`}
+                            title="Перетягніть, щоб змінити порядок або перенести в іншу категорію"
+                            onPointerDown={(e) => {
+                              e.preventDefault();
+                              e.currentTarget.setPointerCapture(e.pointerId);
+                              const at = row.items.findIndex((r) => r.item.id === item.id);
+                              setMove({ id: item.id, categoryId: row.categoryId, beforeId: row.items[at + 1]?.item.id ?? null });
+                            }}
+                            onPointerMove={moveItem}
+                            onPointerUp={endMove}
+                            onPointerCancel={() => setMove(null)}
+                          >
+                            <GripVertical size={14} aria-hidden />
+                          </span>
                           <InlineText
                             value={item.name ?? ''}
                             label={`Назва пункту ${item.name ?? ''}`}
@@ -496,7 +557,7 @@ export function PlanView({ month }: { month: string }) {
         </div>
       )}
       <p className="muted small plan-hint">
-        Двічі натисніть на план чи факт, щоб змінити (порожнє — повернути автоматичний факт). Перетягніть ⠿, щоб змінити порядок. Розгорніть категорію, щоб віднести покупку до іншого пункту плану.
+        Двічі натисніть на план чи факт, щоб змінити (порожнє — повернути автоматичний факт). Перетягніть ⠿, щоб змінити порядок категорій і пунктів або перенести пункт в іншу категорію. Розгорніть категорію, щоб віднести покупку до іншого пункту плану.
       </p>
     </section>
   );

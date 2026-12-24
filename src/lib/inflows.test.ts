@@ -15,7 +15,7 @@ describe('inflows', () => {
     const data = { inflows: [b, a, c], rates };
     expect(inflowsOf(data, '2026-12').map((x) => x.id)).toEqual(['a', 'b']);
     const t = inflowTotals(inflowsOf(data, '2026-12'), data);
-    expect(t).toEqual({ plan: 2000000 + 2000000, fact: 1990000, count: 2, paid: 1, pending: 2000000 });
+    expect(t).toEqual({ plan: 2000000 + 2000000, fact: 1990000, count: 2, paid: 1, pending: 2000000, ownPlan: 4000000, ownFact: 1990000, ownPending: 2000000 });
   });
 
   it('copies to next month without fact/flags, clamping the day', () => {
@@ -93,5 +93,58 @@ describe('запаси поза балансом', () => {
     expect(totalInUAH(accounts, [], rates)).toBe(100000);
     expect(totalsByCurrency(accounts, [])).toEqual({ UAH: 100000 });
     expect(reservesInUAH(accounts, [], rates)).toBe(50000 + 400000);
+  });
+});
+
+describe('розділення надходження: мої послуги і рекламний бюджет', () => {
+  const kgc: Inflow = { id: 'k', month: '2026-12', client: 'КГЦ', date: '2026-12-25', amount: 7000000, transit: 5000000, currency: 'UAH', source: 'ФОП', fact: 7000000 };
+  const base = (inflows: Inflow[]): FinanceData => ({ ...createInitialData(), rates, inflows });
+
+  it('неоплачене з вписаним фактом — лише очікується, без подвійного рахунку', async () => {
+    const { incomeBreakdown } = await import('./budgetIncome');
+    const { statsView } = await import('./finance');
+    const d = base([kgc]);
+    expect(incomeBreakdown(statsView(d), '2026-12', d)).toMatchObject({ income: 0, transit: 0, expected: 2000000, taxBase: 0 });
+    expect(statsView(d).transactions).toHaveLength(0);
+  });
+
+  it('оплачене: у бюджет і доходи йде моя частина, податок — з усієї суми', async () => {
+    const { incomeBreakdown } = await import('./budgetIncome');
+    const { statsView } = await import('./finance');
+    const d = base([{ ...kgc, paid: true }]);
+    const r = incomeBreakdown(statsView(d), '2026-12', d);
+    expect(r).toMatchObject({ income: 2000000, transit: 5000000, expected: 0, taxBase: 7000000 });
+    expect(r.net).toBe(2000000 - r.tax);
+    expect(statsView(d).transactions.map((t) => t.amount)).toEqual([2000000]);
+    expect(clientTotals(d, 2026)[0]).toMatchObject({ plan: 2000000, fact: 2000000 });
+  });
+
+  it('валютний план: рекламний бюджет — пропорційно до факту в гривні', async () => {
+    const { receivedOwn } = await import('./inflowSplit');
+    expect(receivedOwn({ ...kgc, currency: 'USD', amount: 100000, transit: 75000, fact: 4200000, paid: true })).toBe(1050000);
+  });
+
+  it('копія на наступний місяць зберігає розділення', () => {
+    expect(copyInflows([kgc], '2026-12', '2027-01', undefined, () => 'n')[0]).toMatchObject({ transit: 5000000, amount: 7000000 });
+  });
+});
+
+describe('ручний порядок', () => {
+  it('надходження: перетягнуті — за порядком, нові — в кінці', () => {
+    let s: FinanceData = { ...createInitialData(), inflows: [a, b] };
+    s = reducer(s, { type: 'inflows/reorder', order: ['b', 'a'] });
+    s = reducer(s, { type: 'inflow/upsert', inflow: { ...a, id: 'n', date: '2026-12-01' } });
+    expect(inflowsOf(s, '2026-12').map((x) => x.id)).toEqual(['b', 'a', 'n']);
+  });
+
+  it('пункти плану: у межах категорії та між категоріями', () => {
+    const p = (id: string, categoryId: string) => ({ id, month: '2026-12', categoryId, name: id, amount: 100 });
+    let s: FinanceData = { ...createInitialData(), plan: [p('1', 'x'), p('2', 'x'), p('3', 'y')] };
+    s = reducer(s, { type: 'plan/move', id: '2', categoryId: 'x', beforeId: '1' });
+    expect(s.plan!.map((i) => i.id)).toEqual(['2', '1', '3']);
+    s = reducer(s, { type: 'plan/move', id: '3', categoryId: 'x', beforeId: null });
+    expect(s.plan!.map((i) => [i.id, i.categoryId])).toEqual([['2', 'x'], ['1', 'x'], ['3', 'x']]);
+    s = reducer(s, { type: 'plan/move', id: '1', categoryId: 'z', beforeId: null });
+    expect(s.plan!.map((i) => [i.id, i.categoryId])).toEqual([['2', 'x'], ['3', 'x'], ['1', 'z']]);
   });
 });

@@ -5,6 +5,7 @@ import { applyMono, type MonoApply } from './monobank/importer';
 import { mergeImport, type MergeFile } from './mergeImport';
 import { applyRules } from './rules';
 import { copyInflows } from './inflows';
+import { movePlanItem } from './plan';
 
 export const STORAGE_KEY = 'finance-app:v1';
 
@@ -80,6 +81,7 @@ export type Action =
   | { type: 'data/merge'; file: MergeFile }
   | { type: 'plan/upsert'; items: PlanItem[] }
   | { type: 'plan/delete'; id: string }
+  | { type: 'plan/move'; id: string; categoryId: string; beforeId: string | null }
   | { type: 'planFact/set'; month: string; categoryId: string; amount: Cents | null; id: string }
   | { type: 'planOrder/set'; order: string[] }
   | { type: 'accounts/reorder'; order: string[] }
@@ -109,6 +111,7 @@ export type Action =
   | { type: 'goal/contribute'; id: string; amount: number }
   | { type: 'inflow/upsert'; inflow: Inflow }
   | { type: 'inflow/delete'; id: string }
+  | { type: 'inflows/reorder'; order: string[] }
   | { type: 'inflows/copy'; from: string; to: string; ids: string[] }
   | { type: 'onboarding/finish'; balances?: Record<string, number> };
 
@@ -215,6 +218,10 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       return { ...state, inflows: upsert(state.inflows ?? [], action.inflow) };
     case 'inflow/delete':
       return { ...state, inflows: (state.inflows ?? []).filter((x) => x.id !== action.id), deleted: tomb(state, action.id) };
+    case 'inflows/reorder': {
+      const pos = new Map(action.order.map((id, i) => [id, i]));
+      return { ...state, inflows: (state.inflows ?? []).map((x) => (pos.has(x.id) ? { ...x, order: pos.get(x.id)! } : x)) };
+    }
     case 'inflows/copy':
       return { ...state, inflows: [...(state.inflows ?? []), ...copyInflows(state.inflows ?? [], action.from, action.to, action.ids)] };
     case 'debtPayment/upsert':
@@ -278,6 +285,8 @@ export function reducer(state: FinanceData, action: Action): FinanceData {
       for (const item of action.items) plan = upsert(plan, item);
       return { ...state, plan };
     }
+    case 'plan/move':
+      return { ...state, plan: movePlanItem(state.plan ?? [], action.id, action.categoryId, action.beforeId) };
     case 'plan/delete':
       return { ...state, plan: (state.plan ?? []).filter((p) => p.id !== action.id), deleted: tomb(state, action.id) };
     case 'data/merge':

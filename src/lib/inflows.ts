@@ -1,11 +1,16 @@
 import { newId } from './finance';
+import { planTransit, received, receivedOwn } from './inflowSplit';
 import { toUAH } from './rates';
 import type { Cents, FinanceData, Inflow } from './types';
 
 export function inflowsOf(data: Pick<FinanceData, 'inflows'>, month: string): Inflow[] {
   return (data.inflows ?? [])
     .filter((x) => x.month === month)
-    .sort((a, b) => (a.date ?? `${a.month}-99`).localeCompare(b.date ?? `${b.month}-99`) || a.client.localeCompare(b.client));
+    .sort((a, b) => (a.order ?? Infinity) === (b.order ?? Infinity) ? byDate(a, b) : (a.order ?? Infinity) - (b.order ?? Infinity));
+}
+
+function byDate(a: Inflow, b: Inflow): number {
+  return (a.date ?? `${a.month}-99`).localeCompare(b.date ?? `${b.month}-99`) || a.client.localeCompare(b.client);
 }
 
 /** План у гривнях (за курсом); null — немає курсу. */
@@ -13,23 +18,40 @@ export function planUAH(x: Inflow, data: Pick<FinanceData, 'rates'>): Cents | nu
   return toUAH(x.amount, x.currency, data.rates);
 }
 
+/** Моя частина плану в гривнях (без рекламного бюджету клієнта). */
+export function ownPlanUAH(x: Inflow, data: Pick<FinanceData, 'rates'>): Cents | null {
+  return toUAH(x.amount - planTransit(x), x.currency, data.rates);
+}
+
 export interface InflowTotals {
+  /** Суми разом із рекламним бюджетом клієнтів. */
   plan: Cents;
+  /** Отримано: лише оплачені. */
   fact: Cents;
   count: number;
   paid: number;
   /** Ще очікується (план неоплачених). */
   pending: Cents;
+  /** Ті самі суми без рекламного бюджету клієнтів. */
+  ownPlan: Cents;
+  ownFact: Cents;
+  ownPending: Cents;
 }
 
 export function inflowTotals(items: Inflow[], data: Pick<FinanceData, 'rates'>): InflowTotals {
-  const t: InflowTotals = { plan: 0, fact: 0, count: items.length, paid: 0, pending: 0 };
+  const t: InflowTotals = { plan: 0, fact: 0, count: items.length, paid: 0, pending: 0, ownPlan: 0, ownFact: 0, ownPending: 0 };
   for (const x of items) {
     const p = planUAH(x, data) ?? 0;
+    const own = ownPlanUAH(x, data) ?? 0;
     t.plan += p;
-    t.fact += x.fact ?? 0;
+    t.ownPlan += own;
+    t.fact += received(x);
+    t.ownFact += receivedOwn(x);
     if (x.paid) t.paid += 1;
-    else t.pending += p;
+    else {
+      t.pending += p;
+      t.ownPending += own;
+    }
   }
   return t;
 }
@@ -59,15 +81,15 @@ export interface ClientTotal {
   count: number;
 }
 
-/** Підсумки по клієнтах за рік — лише з ручних надходжень. */
+/** Підсумки по клієнтах за рік — лише з ручних надходжень, без рекламних бюджетів. */
 export function clientTotals(data: Pick<FinanceData, 'inflows' | 'rates'>, year: number): ClientTotal[] {
   const map = new Map<string, ClientTotal>();
   for (const x of data.inflows ?? []) {
     if (!x.month.startsWith(`${year}-`)) continue;
     const key = x.client.trim().toLowerCase();
     const row = map.get(key) ?? { client: x.client.trim(), plan: 0, fact: 0, count: 0 };
-    row.plan += planUAH(x, data) ?? 0;
-    row.fact += x.fact ?? 0;
+    row.plan += ownPlanUAH(x, data) ?? 0;
+    row.fact += receivedOwn(x);
     row.count += 1;
     map.set(key, row);
   }
