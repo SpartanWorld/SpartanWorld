@@ -94,7 +94,7 @@ export function BudgetsPage(props: PageProps) {
         ]}
       />
       {view === 'plan' ? (
-        <PlanView month={props.month} />
+        <PlanView month={props.month} onView={setView} />
       ) : view === 'inflows' ? (
         <InflowsView month={props.month} />
       ) : view === 'taxes' ? (

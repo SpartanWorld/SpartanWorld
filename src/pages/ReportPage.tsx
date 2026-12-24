@@ -25,6 +25,7 @@ import {
   shiftMonth,
   type Period,
 } from '../lib/finance';
+import { received, receivedOwn } from '../lib/inflowSplit';
 import { CategoryIcon } from '../lib/icons';
 import { compareWithPrevious } from '../lib/notifications';
 import type { CurrencyCode } from '../lib/types';
@@ -104,6 +105,14 @@ export function ReportPage({ month, onMonthChange, initialView, onNavigate }: Pa
         : shortMonthYear(months[0]);
 
   const toExpenses = () => document.getElementById('all-cats')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  /** З графіка: відкрити доходи або витрати вибраного місяця. */
+  function openMonth(m: string, kind: 'income' | 'expense') {
+    onMonthChange(m);
+    setPreset('month');
+    setOpenCat(null);
+    if (kind === 'income') setShowIncome(true);
+    setTimeout(() => document.getElementById(kind === 'income' ? 'income-card' : 'all-cats')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  }
   const toggleCat = (id: string) => {
     const next = new Set(cats);
     if (next.has(id)) next.delete(id);
@@ -247,7 +256,7 @@ export function ReportPage({ month, onMonthChange, initialView, onNavigate }: Pa
 
       {all.length > 0 && (
         <section className="card" id="all-cats">
-          <h2>Усі категорії</h2>
+          <h2>Витрати: {rangeLabel || formatMonth(month).replace(' р.', '').toLowerCase()}</h2>
           <ul className="rows">
             {all.map((c) => {
               const key = c.categoryId ?? NONE;
@@ -322,7 +331,7 @@ export function ReportPage({ month, onMonthChange, initialView, onNavigate }: Pa
             ))}
           </div>
         </div>
-        <TrendChart points={trend} currency={trendCur} />
+        <TrendChart points={trend} currency={trendCur} onOpen={openMonth} />
         {trendCur !== 'UAH' && <p className="muted small">Усі рахунки, переведено за поточним курсом НБУ.</p>}
       </section>
     </div>
@@ -350,9 +359,9 @@ function IncomeCard({
   const fromInflows = inflowIncomeMonths(data);
   const periodMonths = monthsOf(period).filter((m) => fromInflows.has(m));
   const inflowRows = (data.inflows ?? [])
-    .filter((x) => x.fact && periodMonths.includes(x.month))
+    .filter((x) => received(x) && periodMonths.includes(x.month))
     .sort((a, b) => (a.date ?? a.month).localeCompare(b.date ?? b.month));
-  const inflowSum = inflowRows.reduce((s, x) => s + (x.fact ?? 0), 0);
+  const inflowSum = inflowRows.reduce((s, x) => s + receivedOwn(x), 0);
   const allBank = periodMonths.length === monthsOf(period).length;
   const txs = data.transactions
     .filter((t) => t.type === 'income' && inPeriod(t.date, period))
@@ -385,8 +394,11 @@ function IncomeCard({
             {inflowRows.map((x) => (
               <li key={x.id}>
                 <span className="muted">{x.date ? `${x.date.slice(8, 10)}.${x.date.slice(5, 7)}` : x.month.slice(5, 7)}</span>
-                <span className="grow ellipsis">{x.client}</span>
-                <span className="amount">{formatMoney(x.fact ?? 0)}</span>
+                <span className="grow ellipsis">
+                  {x.client}
+                  {receivedOwn(x) !== received(x) && <span className="muted small"> · усього {formatMoney(received(x))} з рекламним бюджетом</span>}
+                </span>
+                <span className="amount">{formatMoney(receivedOwn(x))}</span>
               </li>
             ))}
           </ul>

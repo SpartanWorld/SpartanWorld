@@ -149,3 +149,19 @@ export function copyPlanFrom(data: FinanceData, from: string, to: string, makeId
 export function copyPlan(data: FinanceData, month: string, makeId: () => string): PlanItem[] {
   return copyPlanFrom(data, shiftMonth(month, -1), month, makeId);
 }
+
+/**
+ * Переносить пункт плану: у категорію `categoryId`, перед пунктом `beforeId` (null — у кінець категорії).
+ * Порядок пунктів — це порядок у масиві.
+ */
+export function movePlanItem(plan: PlanItem[], id: string, categoryId: string, beforeId: string | null): PlanItem[] {
+  const item = plan.find((p) => p.id === id);
+  if (!item || beforeId === id) return plan;
+  const rest = plan.filter((p) => p.id !== id);
+  let at = beforeId ? rest.findIndex((p) => p.id === beforeId) : -1;
+  if (at === -1) {
+    const last = rest.filter((p) => p.month === item.month && p.categoryId === categoryId).at(-1);
+    at = last ? rest.indexOf(last) + 1 : rest.length;
+  }
+  return [...rest.slice(0, at), { ...item, categoryId }, ...rest.slice(at)];
+}
