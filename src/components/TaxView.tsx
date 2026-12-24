@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight, ListPlus, Settings2 } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useFinance } from '../lib/context';
 import { formatMoney, formatMonth, newId, todayISO } from '../lib/finance';
 import {
@@ -9,11 +9,14 @@ import {
   groupLimit,
   paramsFor,
   planTaxes,
+  taxKind,
   taxPaid,
   yearTax,
+  type MonthTax,
   type TaxKind,
 } from '../lib/tax';
-import type { Category, PlanItem, TaxSettings } from '../lib/types';
+import type { Category, PlanItem, TaxSettings, Transaction } from '../lib/types';
+import { TaxDetails, type TaxDetail } from './TaxDetails';
 import { ProgressBar } from './ui';
 
 const num = (cents: number) => Math.round(cents / 100).toLocaleString('uk-UA');
@@ -30,7 +33,21 @@ const KIND_LABEL: Record<TaxKind, string> = { ep: 'ЄП', vz: 'Військов�
 const PLAN_NAMES = { ep: 'ЄП', esv: 'ЄСВ', vz: 'Військовий збір' } as const;
 const TAX_CATEGORY: Category = { id: 'cat-taxes', name: 'Податки', kind: 'expense', color: '#b5523b', icon: 'bank' };
 
-export function TaxView({ month }: { month: string }) {
+type Scope = 'year' | 'quarter' | 'month';
+
+export function TaxView({
+  month,
+  onMonth,
+  onOpen,
+}: {
+  month: string;
+  onMonth: (m: string) => void;
+  /** Перейти до надходжень або операцій місяця. */
+  onOpen: (m: string, to: 'inflows' | 'transactions') => void;
+}) {
+  const [detail, setDetail] = useState<{ scope: Scope; what: TaxDetail } | null>(null);
+  const isOpen = (scope: Scope, what: TaxDetail) => detail?.scope === scope && detail.what === what;
+  const toggle = (scope: Scope, what: TaxDetail) => setDetail(isOpen(scope, what) ? null : { scope, what });
   const { data, dispatch } = useFinance();
   const settings: TaxSettings = data.tax ?? DEFAULT_TAX;
   const year = Number(month.slice(0, 4));
@@ -98,6 +115,22 @@ export function TaxView({ month }: { month: string }) {
   const qDue = qSel.ep + qSel.vz + qSel.esv;
   const qPaidSum = qPaidLate.ep + qPaidLate.vz + qPaid.esv;
   const nextYearQ4 = qSel.quarter === 4 ? `, подається вже в ${year + 1} році` : '';
+
+  // Розшифровка відкритої плитки чи рядка.
+  const scopes: Record<Scope, { months: MonthTax[]; paid: Transaction[] }> = {
+    year: { months: quarters.flatMap((q) => q.months).filter((m) => m.month < today.slice(0, 7)), paid: paidYear.items },
+    quarter: {
+      months: qSel.months,
+      // Як і в сумах: ЄП і ВЗ — до строку сплати після кварталу, решта — у межах кварталу.
+      paid: [
+        ...qPaidLate.items.filter((t) => ['ep', 'vz'].includes(taxKind(t.note))),
+        ...qPaid.items.filter((t) => !['ep', 'vz'].includes(taxKind(t.note))),
+      ],
+    },
+    month: { months: [thisMonth], paid: monthPaid.items },
+  };
+  const panel = (scope: Scope, what: TaxDetail) =>
+    isOpen(scope, what) && <TaxDetails key={what} what={what} {...scopes[scope]} settings={settings} countOther={scope === 'year'} onOpen={onOpen} />;
 
   const rows: Array<[TaxKind, number, number]> = [
     ['ep', thisMonth.ep, monthPaid.ep],
@@ -171,19 +204,20 @@ export function TaxView({ month }: { month: string }) {
           </span>
         </div>
         <div className="plan-summary">
-          <div>
-            <span className="muted small">Нараховано</span>
-            <strong>{num(accruedSoFar)} ₴</strong>
-          </div>
-          <div>
-            <span className="muted small">Сплачено</span>
-            <strong>{num(paidYear.total)} ₴</strong>
-          </div>
-          <div>
-            <span className="muted small">{paidYear.total >= accruedSoFar ? 'Переплата' : 'Борг'}</span>
-            <strong className={paidYear.total >= accruedSoFar ? 'positive' : 'negative'}>{num(Math.abs(paidYear.total - accruedSoFar))} ₴</strong>
-          </div>
+            <button className={`tile-btn${isOpen('year', 'due') ? ' on' : ''}`} aria-expanded={isOpen('year', 'due')} onClick={() => toggle('year', 'due')}>
+              <span className="muted small">Нараховано ›</span>
+              <strong>{num(accruedSoFar)} ₴</strong>
+            </button>
+            <button className={`tile-btn${isOpen('year', 'paid') ? ' on' : ''}`} aria-expanded={isOpen('year', 'paid')} onClick={() => toggle('year', 'paid')}>
+              <span className="muted small">Сплачено ›</span>
+              <strong>{num(paidYear.total)} ₴</strong>
+            </button>
+            <button className={`tile-btn${isOpen('year', 'left') ? ' on' : ''}`} aria-expanded={isOpen('year', 'left')} onClick={() => toggle('year', 'left')}>
+              <span className="muted small">{paidYear.total >= accruedSoFar ? 'Переплата' : 'Борг'} ›</span>
+              <strong className={paidYear.total >= accruedSoFar ? 'positive' : 'negative'}>{num(Math.abs(paidYear.total - accruedSoFar))} ₴</strong>
+            </button>
         </div>
+        {(['due', 'paid', 'left'] as const).map((w) => panel('year', w))}
         {next && (
           <p className="tax-next">
             Найближчий строк: ЄП і ВЗ за {next.quarter} квартал — до <strong>{date(next.payBy)}</strong> ({num(next.ep + next.vz)} ₴),
@@ -216,19 +250,20 @@ export function TaxView({ month }: { month: string }) {
             </span>
           </div>
           <div className="plan-summary">
-            <div>
-              <span className="muted small">Дохід ФОП</span>
+            <button className={`tile-btn${isOpen('quarter', 'income') ? ' on' : ''}`} aria-expanded={isOpen('quarter', 'income')} onClick={() => toggle('quarter', 'income')}>
+              <span className="muted small">Дохід ФОП ›</span>
               <strong>{num(qSel.income)} ₴</strong>
-            </div>
-            <div>
-              <span className="muted small">Податки</span>
+            </button>
+            <button className={`tile-btn${isOpen('quarter', 'due') ? ' on' : ''}`} aria-expanded={isOpen('quarter', 'due')} onClick={() => toggle('quarter', 'due')}>
+              <span className="muted small">Податки ›</span>
               <strong>{num(qDue)} ₴</strong>
-            </div>
-            <div>
-              <span className="muted small">{qPaidSum >= qDue ? 'Сплачено' : 'Лишилось сплатити'}</span>
+            </button>
+            <button className={`tile-btn${isOpen('quarter', 'left') ? ' on' : ''}`} aria-expanded={isOpen('quarter', 'left')} onClick={() => toggle('quarter', 'left')}>
+              <span className="muted small">{qPaidSum >= qDue ? 'Сплачено' : 'Лишилось сплатити'} ›</span>
               <strong className={qPaidSum >= qDue ? 'positive' : 'negative'}>{num(qPaidSum >= qDue ? qPaidSum : qDue - qPaidSum)} ₴</strong>
-            </div>
+            </button>
           </div>
+          {(['income', 'due', 'left'] as const).map((w) => panel('quarter', w))}
           <div className="plan-table tax-table">
             <div className="plan-head">
               <span>Податок</span>
@@ -239,12 +274,15 @@ export function TaxView({ month }: { month: string }) {
             {qRows
               .filter(([k, plan, paid]) => k !== 'other' || paid > 0 || plan > 0)
               .map(([k, plan, paid]) => (
-                <div key={k} className="plan-row">
-                  <span className="plan-name">{KIND_LABEL[k]}</span>
-                  <span className="plan-num">{plan ? num(plan) : '—'}</span>
-                  <span className={`plan-num ${paid >= plan && plan > 0 ? 'positive' : ''}`}>{paid ? num(paid) : '—'}</span>
-                  <span />
-                </div>
+                <Fragment key={k}>
+                  <button className="plan-row clickable" aria-expanded={isOpen('quarter', k)} onClick={() => toggle('quarter', k)}>
+                    <span className="plan-name tax-link">{KIND_LABEL[k]}</span>
+                    <span className="plan-num">{plan ? num(plan) : '—'}</span>
+                    <span className={`plan-num ${paid >= plan && plan > 0 ? 'positive' : ''}`}>{paid ? num(paid) : '—'}</span>
+                    <span />
+                  </button>
+                  {panel('quarter', k)}
+                </Fragment>
               ))}
           </div>
           <ul className="tax-deadlines">
@@ -268,13 +306,13 @@ export function TaxView({ month }: { month: string }) {
               <span>ЄСВ</span>
             </div>
             {qSel.months.map((m) => (
-              <div key={m.month} className="tax-q-row">
-                <span>{formatMonth(m.month).replace(/ \d{4}.*$/, '')}</span>
+              <button key={m.month} className="tax-q-row clickable" title="Відкрити місяць" onClick={() => (onMonth(m.month), setQPick(null), setDetail(null), setMode('month'))}>
+                <span className="tax-link">{formatMonth(m.month).replace(/ \d{4}.*$/, '')}</span>
                 <span>{num(m.income)}</span>
                 <span>{num(m.ep)}</span>
                 <span>{num(m.vz)}</span>
                 <span>{num(m.esv)}</span>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -283,7 +321,10 @@ export function TaxView({ month }: { month: string }) {
       {mode === 'month' && (
       <section className="card">
         <h2>{monthName}: план і факт</h2>
-        <p className="muted small">Дохід ФОП за місяць: {formatMoney(income.get(month) ?? 0)}</p>
+        <button className="link-btn small" aria-expanded={isOpen('month', 'income')} onClick={() => toggle('month', 'income')}>
+          Дохід ФОП за місяць: {formatMoney(income.get(month) ?? 0)} ›
+        </button>
+        {panel('month', 'income')}
         <div className="plan-table tax-table">
           <div className="plan-head">
             <span>Податок</span>
@@ -294,12 +335,15 @@ export function TaxView({ month }: { month: string }) {
           {rows
             .filter(([k, plan, paid]) => k !== 'other' || paid > 0 || plan > 0)
             .map(([k, plan, paid]) => (
-              <div key={k} className="plan-row">
-                <span className="plan-name">{KIND_LABEL[k]}</span>
-                <span className="plan-num">{plan ? num(plan) : '—'}</span>
-                <span className={`plan-num ${paid > plan && k !== 'other' ? 'negative' : ''}`}>{paid ? num(paid) : '—'}</span>
-                <span />
-              </div>
+              <Fragment key={k}>
+                <button className="plan-row clickable" aria-expanded={isOpen('month', k)} onClick={() => toggle('month', k)}>
+                  <span className="plan-name tax-link">{KIND_LABEL[k]}</span>
+                  <span className="plan-num">{plan ? num(plan) : '—'}</span>
+                  <span className={`plan-num ${paid > plan && k !== 'other' ? 'negative' : ''}`}>{paid ? num(paid) : '—'}</span>
+                  <span />
+                </button>
+                {panel('month', k)}
+              </Fragment>
             ))}
           <div className="plan-row tax-total">
             <span className="plan-name">Разом</span>

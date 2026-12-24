@@ -770,3 +770,14 @@ label.check.remember { display: flex; gap: 8px; align-items: flex-start; font-si
 .plan-row.sub.drop-before { box-shadow: 0 -2px 0 var(--green-bar); }
 .plan-group.drop-into { background: var(--surface-2); border-radius: 10px; }
 .plan-group.drop-end { box-shadow: 0 2px 0 var(--green-bar); }
+
+/* Податки: деталі */
+.income-details li > button { display: flex; gap: 10px; align-items: baseline; flex: 1; min-width: 0; text-align: left; color: inherit; font: inherit; }
+.income-details li > button:hover .grow, .tax-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.income-details h3 { display: flex; justify-content: space-between; gap: 10px; }
+.tax-link::after { content: ' ›'; color: var(--muted); }
+button.plan-row, button.tax-q-row { width: 100%; color: inherit; }
+button.tax-q-row { font: inherit; font-variant-numeric: tabular-nums; }
+.tax-table .income-details, .tax-card .income-details { margin: 6px 0; }
+.plan-summary + .tax-table { margin-top: 12px; }
+@media (max-width: 640px) { .plan-summary > :last-child:nth-child(odd) { grid-column: 1 / -1; } }

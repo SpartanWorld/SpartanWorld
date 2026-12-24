@@ -98,7 +98,16 @@ export function BudgetsPage(props: PageProps) {
       ) : view === 'inflows' ? (
         <InflowsView month={props.month} />
       ) : view === 'taxes' ? (
-        <TaxView month={props.month} />
+        <TaxView
+          month={props.month}
+          onMonth={props.onMonthChange}
+          onOpen={(m, to) => {
+            props.onMonthChange(m);
+            if (to === 'transactions') return props.onNavigate('transactions');
+            setView('inflows');
+            window.scrollTo({ top: 0 });
+          }}
+        />
       ) : view === 'limits' ? <BudgetsView month={props.month} /> : <GoalsView />}
     </div>
   );
