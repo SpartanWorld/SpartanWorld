@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createInitialData } from './store';
-import { esvMonthly, groupLimit, monthTax, planTaxes, taxKind, taxPaid, yearTax } from './tax';
+import { esvMonthly, fopIncomeByMonth, fopIncomeItems, groupLimit, monthTax, planTaxes, taxKind, taxPaid, yearTax } from './tax';
 import type { FinanceData } from './types';
 
 function data(): FinanceData {
@@ -58,5 +58,19 @@ describe('податки ФОП', () => {
 
   it('план на майбутній місяць — за останнім доходом', () => {
     expect(planTaxes(data(), { group: 3, rate3: 0.05 }, '2026-06').ep).toBe(405_093);
+  });
+});
+
+describe('з чого складається дохід ФОП', () => {
+  it('оплачені надходження замінюють банк за свій місяць; сума пунктів = дохід місяця', () => {
+    const d = data();
+    d.transactions.push({ id: '8', type: 'income', accountId: 'fop', amount: 900_000, date: '2026-06-02', note: 'Банк' });
+    d.inflows = [
+      { id: 'a', month: '2026-06', client: 'А', date: '2026-06-05', amount: 700_000, transit: 500_000, currency: 'UAH', fact: 700_000, paid: true, source: 'ФОП' },
+      { id: 'b', month: '2026-06', client: 'Б', date: '2026-06-06', amount: 300_000, currency: 'UAH', fact: 300_000, source: 'ФОП' },
+    ];
+    const s = { group: 3, rate3: 0.05 } as const;
+    expect(fopIncomeItems(d, s).map((x) => [x.id, x.month, x.source])).toEqual([['1', '2026-05', 'transaction'], ['a', '2026-06', 'inflow']]);
+    expect(fopIncomeByMonth(d, s).get('2026-06')).toBe(700_000);
   });
 });

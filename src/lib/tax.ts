@@ -64,33 +64,49 @@ export function fopAccountIds(data: FinanceData, settings: TaxSettings): Set<str
   return new Set(data.accounts.filter((a) => /фоп/i.test(a.name)).map((a) => a.id));
 }
 
+/** Одна сума, що входить у дохід ФОП. */
+export interface FopIncomeItem {
+  id: string;
+  month: string;
+  date?: string;
+  label: string;
+  /** ₴ */
+  amount: Cents;
+  /** Звідки: ручні «Надходження» чи операція з рахунку. */
+  source: 'inflow' | 'transaction';
+}
+
 /**
- * Доходи ФОП за місяцями: операції «дохід» на рахунках ФОП (без переказів між своїми рахунками),
- * а для місяців, де заповнені «Надходження» з позначкою ФОП, — сума їхнього факту.
+ * З чого складається дохід ФОП: операції «дохід» на рахунках ФОП (без переказів між своїми рахунками),
+ * а для місяців, де є оплачені «Надходження» з позначкою ФОП, — саме вони: вони точніші за банк.
  */
-export function fopIncomeByMonth(data: FinanceData, settings: TaxSettings): Map<string, Cents> {
+export function fopIncomeItems(data: FinanceData, settings: TaxSettings): FopIncomeItem[] {
   const ids = fopAccountIds(data, settings);
   const currency = new Map(data.accounts.map((a) => [a.id, a.currency]));
   // Валютний дохід — у гривні за поточним курсом НБУ (наближено; без курсу не враховується).
   const rate = (c: string | undefined) => (c === 'UAH' ? 1 : c === 'USD' ? data.rates?.USD : c === 'EUR' ? data.rates?.EUR : undefined);
-  const result = new Map<string, Cents>();
+  const manual: FopIncomeItem[] = [];
+  for (const x of data.inflows ?? []) {
+    const amount = received(x);
+    if (!amount || !/^(fop|фоп)$/i.test(x.source ?? '')) continue;
+    manual.push({ id: x.id, month: x.date ? monthOf(x.date) : x.month, date: x.date, label: x.client, amount, source: 'inflow' });
+  }
+  const manualMonths = new Set(manual.map((x) => x.month));
+  const bank: FopIncomeItem[] = [];
   for (const t of data.transactions) {
     // Перекази своїх і скасування покупок не оподатковуються; рекламний бюджет клієнта в складі платежу — так.
-    if (t.type !== 'income' || t.internal || !ids.has(t.accountId)) continue;
+    if (t.type !== 'income' || t.internal || !ids.has(t.accountId) || manualMonths.has(monthOf(t.date))) continue;
     const r = rate(currency.get(t.accountId));
     if (!r) continue;
-    const m = monthOf(t.date);
-    result.set(m, (result.get(m) ?? 0) + Math.round(t.amount * r));
+    bank.push({ id: t.id, month: monthOf(t.date), date: t.date, label: t.note || 'Без опису', amount: Math.round(t.amount * r), source: 'transaction' });
   }
-  // Ручні «Надходження» на ФОП точніші за банківські операції: якщо за місяць вони є, беремо їх.
-  const manual = new Map<string, Cents>();
-  for (const x of data.inflows ?? []) {
-    const got = received(x);
-    if (!got || !/^(fop|фоп)$/i.test(x.source ?? '')) continue;
-    const m = x.date ? monthOf(x.date) : x.month;
-    manual.set(m, (manual.get(m) ?? 0) + got);
-  }
-  for (const [m, v] of manual) result.set(m, v);
+  return [...manual, ...bank].sort((a, b) => (a.date ?? a.month).localeCompare(b.date ?? b.month));
+}
+
+/** Доходи ФОП за місяцями. */
+export function fopIncomeByMonth(data: FinanceData, settings: TaxSettings): Map<string, Cents> {
+  const result = new Map<string, Cents>();
+  for (const x of fopIncomeItems(data, settings)) result.set(x.month, (result.get(x.month) ?? 0) + x.amount);
   return result;
 }
 
